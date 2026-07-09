@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ BRAND_SHORT_NAME }}{% endblock %} — {{ BRAND_COUNCIL }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="/static/img/logo.png">
+    <link rel="stylesheet" href="/static/css/base.css">
+    <style>
+        :root {
+            --brand-primary: {{ BRAND_PRIMARY_COLOR }};
+            --brand-accent: {{ BRAND_ACCENT_COLOR }};
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <div class="bg-scene" aria-hidden="true">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <header class="topbar">
+        <div class="brand">
+            <img src="/static/img/logo.png" alt="{{ BRAND_COUNCIL }} crest" class="brand-logo">
+            <div class="brand-text">
+                <span class="brand-name">{{ BRAND_SHORT_NAME }}</span>
+                <span class="brand-council">{{ BRAND_COUNCIL }}</span>
+            </div>
+        </div>
+        {% if user.is_authenticated %}
+        <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">
+            <span></span><span></span><span></span>
+        </button>
+        <nav class="topnav" id="topNav">
+            <a href="{% url 'core:dashboard' %}">Dashboard</a>
+            <a href="{% url 'documents:list' %}">Documents</a>
+            <a href="{% url 'workflows:list' %}">Workflows</a>
+            <a href="{% url 'board_meetings:list' %}">Board Meetings</a>
+            <a href="{% url 'notifications:list' %}">Notifications</a>
+            {% if user.is_superuser %}
+            <a href="{% url 'accounts:user_list' %}">Manage Users</a>
+            <a href="{% url 'core:system_overview' %}">System Overview</a>
+            {% endif %}
+            <form method="post" action="{% url 'accounts:logout' %}" class="logout-form">
+                {% csrf_token %}
+                <button type="submit" class="logout-link">Logout ({{ user.username }})</button>
+            </form>
+        </nav>
+        {% endif %}
+    </header>
+
+    <main class="content">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        &copy; {% now "Y" %} {{ BRAND_COUNCIL }} — {{ BRAND_NAME }}
+    </footer>
+
+    <script>
+        const navToggle = document.getElementById('navToggle');
+        const topNav = document.getElementById('topNav');
+        if (navToggle) {
+            navToggle.addEventListener('click', () => {
+                const isOpen = topNav.classList.toggle('open');
+                navToggle.classList.toggle('open', isOpen);
+                navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+        }
+    </script>
+</body>
+</html>

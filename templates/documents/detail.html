@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:700px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <h1>{{ document.title }}</h1>
+        {% if document.is_confidential %}<span class="badge">Confidential</span>{% endif %}
+    </div>
+
+    <p style="color:var(--text-secondary);">
+        {{ document.department }} · {{ document.category|default:"Uncategorized" }} · v{{ document.version }}
+    </p>
+
+    {% if document.description %}
+    <p>{{ document.description }}</p>
+    {% endif %}
+
+    <p>
+        <a href="{{ document.file.url }}" class="btn btn-primary" target="_blank" rel="noopener">
+            View / Download File
+        </a>
+    </p>
+
+    <h3>AI / OCR Status</h3>
+    <p><span class="badge">{{ document.get_ocr_status_display }}</span></p>
+
+    {% if document.ocr_result %}
+        {% if document.ocr_result.summary %}
+        <h3>AI Summary</h3>
+        <p>{{ document.ocr_result.summary }}</p>
+        {% endif %}
+        {% if document.ocr_result.extracted_text %}
+        <h3>Extracted Text</h3>
+        <p style="white-space:pre-wrap;max-height:300px;overflow-y:auto;">{{ document.ocr_result.extracted_text }}</p>
+        {% endif %}
+    {% endif %}
+
+    <p style="margin-top:1.5rem;">
+        <small>Uploaded {{ document.created_at|date:"Y-m-d H:i" }}
+        {% if document.created_by %}by {{ document.created_by }}{% endif %}</small>
+    </p>
+
+    <a href="{% url 'documents:list' %}">&larr; Back to Documents</a>
+</div>
+{% endblock %}

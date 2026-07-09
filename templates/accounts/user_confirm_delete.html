@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:500px;">
+    <h2>Delete user "{{ target_user.username }}"?</h2>
+    <p>This permanently removes the account. Documents, resolutions, or workflow
+       actions they created will remain but show no linked user.</p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Yes, delete this user</button>
+        <a href="{% url 'accounts:user_list' %}" style="margin-left:1rem;">Cancel</a>
+    </form>
+</div>
+{% endblock %}

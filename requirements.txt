@@ -1,0 +1,13 @@
+Django>=5.0,<5.1
+psycopg2-binary>=2.9        # PostgreSQL driver (recommended for production)
+django-guardian>=2.4        # object-level permissions (confidential documents)
+django-simple-history>=3.5  # audit trail on Resolutions, Documents, Workflows
+celery>=5.3                 # async task queue (AI/OCR processing, notification dispatch)
+redis>=5.0                   # celery broker
+google-generativeai>=0.8    # Google AI Studio (Gemini) API client — used for OCR/document intelligence
+Pillow>=10.0                 # image handling
+django-storages>=1.14        # S3/MinIO backend for document storage in production
+WeasyPrint>=61               # PDF generation for resolutions/minutes
+python-decouple>=3.8         # cleaner environment variable management
+gunicorn>=21.2               # production WSGI server
+whitenoise>=6.6               # static file serving in production
