@@ -361,3 +361,18 @@ ul.errorlist {
     color: #FFB6A0;
     font-size: 0.82rem;
 }
+
+/* CheckboxSelectMultiple widgets (e.g. meeting attendees) */
+form ul:not(.errorlist) {
+    list-style: none;
+    padding: 0.6rem 0.85rem;
+    margin: 0.3rem 0 1rem;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.04);
+    max-height: 220px;
+    overflow-y: auto;
+}
+form ul:not(.errorlist) li { padding: 0.2rem 0; }
+form ul:not(.errorlist) label { display: inline; color: var(--text-primary); margin-left: 0.4rem; }
+form ul:not(.errorlist) input[type="checkbox"] { width: auto; }

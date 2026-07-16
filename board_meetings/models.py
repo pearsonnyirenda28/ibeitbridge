@@ -1,3 +1,4 @@
+import secrets
 from django.db import models
 from core.models import TimeStampedModel
 
@@ -43,6 +44,21 @@ class Meeting(TimeStampedModel):
     minutes_document = models.ForeignKey(
         "documents.Document", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
+    is_virtual = models.BooleanField(
+        default=False, help_text="Enable in-system video conferencing (Jitsi) for this meeting"
+    )
+    attendees = models.ManyToManyField(
+        "accounts.User", blank=True, related_name="meetings_invited",
+        help_text="Leave empty to allow any logged-in user to join (e.g. open public sessions). "
+                   "Set specific attendees to restrict who can join the video call.",
+    )
+    passcode = models.CharField(
+        max_length=20, blank=True,
+        help_text="Auto-generated room lock for the video call — never shown to unauthorized users",
+    )
+    live_notes = models.TextField(
+        blank=True, help_text="Running notes taken during the session — a starting point for formal minutes"
+    )
 
     class Meta:
         ordering = ["-scheduled_date"]
@@ -50,8 +66,60 @@ class Meeting(TimeStampedModel):
     def __str__(self):
         return f"{self.title} ({self.scheduled_date:%Y-%m-%d})"
 
+    def save(self, *args, **kwargs):
+        if self.is_virtual and not self.passcode:
+            self.passcode = secrets.token_hex(4)  # 8-character room lock
+            # If the caller restricted which fields get written (e.g.
+            # meeting.save(update_fields=["status"])), make sure passcode
+            # is included too, or Django silently drops this change.
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                kwargs["update_fields"] = list(update_fields) + ["passcode"]
+        super().save(*args, **kwargs)
+
+    def is_authorized(self, user):
+        """Gate for joining the video call — not just 'logged in', but
+        specifically invited (or chair/staff), unless no attendee list was
+        set, in which case any authenticated system user may join."""
+        if user.is_staff or user.id == self.chairperson_id:
+            return True
+        if not self.attendees.exists():
+            return True
+        return self.attendees.filter(id=user.id).exists()
+
+    @property
+    def room_name(self):
+        """Deterministic, unguessable room name derived from the meeting's
+        UUID — no separate field needed, and it can't collide across meetings."""
+        return f"iBeitbridge-{self.id.hex}"
+
+
+class MeetingAttendance(models.Model):
+    """Tracks who actually showed up, separate from the video-call
+    'attendees' invite list on Meeting — invited-to-join and
+    actually-present are different things, and only the chairperson/staff
+    should be marking this during the live session."""
+
+    meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name="attendance_records")
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="+")
+    present = models.BooleanField(default=False)
+    checked_in_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ("meeting", "user")
+        ordering = ["user__username"]
+
+    def __str__(self):
+        return f"{self.user} — {'Present' if self.present else 'Absent'} ({self.meeting})"
+
 
 class AgendaItem(models.Model):
+    STATUS = [
+        ("pending", "Pending"),
+        ("current", "Currently Discussing"),
+        ("done", "Done"),
+    ]
+
     meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name="agenda_items")
     order = models.PositiveIntegerField()
     title = models.CharField(max_length=255)
@@ -59,6 +127,7 @@ class AgendaItem(models.Model):
         "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     notes = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=STATUS, default="pending")
 
     class Meta:
         ordering = ["order"]
@@ -104,7 +173,9 @@ class Resolution(TimeStampedModel):
         Committee, null=True, blank=True, on_delete=models.SET_NULL, related_name="resolutions"
     )
     sponsor = models.ForeignKey(
-        "accounts.User", on_delete=models.PROTECT, related_name="sponsored_resolutions"
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="sponsored_resolutions",
+        help_text="The councillor or Town Clerk sponsoring this resolution — can be assigned later",
     )
     department = models.ForeignKey("departments.Department", on_delete=models.PROTECT)
     date_proposed = models.DateField()

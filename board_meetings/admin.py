@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Committee, Meeting, AgendaItem, Resolution, Vote
+from .models import Committee, Meeting, AgendaItem, Resolution, Vote, MeetingAttendance
 
 
 class AgendaItemInline(admin.TabularInline):
@@ -7,11 +7,17 @@ class AgendaItemInline(admin.TabularInline):
     extra = 1
 
 
+class AttendanceInline(admin.TabularInline):
+    model = MeetingAttendance
+    extra = 0
+
+
 @admin.register(Meeting)
 class MeetingAdmin(admin.ModelAdmin):
-    list_display = ("title", "meeting_type", "scheduled_date", "chairperson", "status")
-    list_filter = ("meeting_type", "status", "committee")
-    inlines = [AgendaItemInline]
+    list_display = ("title", "meeting_type", "scheduled_date", "chairperson", "status", "is_virtual")
+    list_filter = ("meeting_type", "status", "committee", "is_virtual")
+    inlines = [AgendaItemInline, AttendanceInline]
+    readonly_fields = ("passcode",)
 
 
 @admin.register(Committee)
@@ -33,3 +39,9 @@ class ResolutionAdmin(admin.ModelAdmin):
     list_filter = ("resolution_type", "status", "department", "requires_ministry_approval")
     search_fields = ("number", "title", "whereas_clauses", "therefore_clauses")
     inlines = [VoteInline]
+
+
+@admin.register(MeetingAttendance)
+class MeetingAttendanceAdmin(admin.ModelAdmin):
+    list_display = ("meeting", "user", "present", "checked_in_at")
+    list_filter = ("present", "meeting")

@@ -10,4 +10,5 @@ def branding(request):
         "BRAND_COUNCIL": settings.BRAND_COUNCIL,
         "BRAND_PRIMARY_COLOR": settings.BRAND_PRIMARY_COLOR,
         "BRAND_ACCENT_COLOR": settings.BRAND_ACCENT_COLOR,
+        "JITSI_DOMAIN": settings.JITSI_DOMAIN,
     }

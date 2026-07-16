@@ -8,7 +8,8 @@
     <strong>Administration</strong>
     <div style="margin-top:0.5rem;">
         <a href="{% url 'core:system_overview' %}" style="margin-right:1.5rem;color:var(--gold);">System Overview</a>
-        <a href="{% url 'accounts:user_list' %}" style="color:var(--gold);">Manage Users</a>
+        <a href="{% url 'accounts:user_list' %}" style="margin-right:1.5rem;color:var(--gold);">Manage Users</a>
+        <a href="{% url 'core:admin_console' %}" style="color:var(--gold);">Admin Console</a>
     </div>
 </div>
 {% endif %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;">
+    <h1>{{ entry.label }}</h1>
+    <div>
+        <a href="{% url 'core:admin_console' %}" class="btn" style="margin-right:0.5rem;">&larr; Admin Console</a>
+        <a href="{% url 'core:admin_model_create' slug %}" class="btn btn-primary">+ New</a>
+    </div>
+</div>
+
+<table>
+    <tr>
+        {% for h in headers %}<th>{{ h }}</th>{% endfor %}
+        <th></th>
+    </tr>
+    {% for row in rows %}
+    <tr>
+        {% for val in row.values %}<td>{{ val|default:"—" }}</td>{% endfor %}
+        <td>
+            <a href="{% url 'core:admin_model_edit' slug row.pk %}">Edit</a>
+            &nbsp;|&nbsp;
+            <a href="{% url 'core:admin_model_delete' slug row.pk %}" style="color:#FF9C7A;">Delete</a>
+        </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="{{ headers|length|add:1 }}">No entries yet.</td></tr>
+    {% endfor %}
+</table>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:760px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.5rem;">
+        <div>
+            <h1>Running: {{ meeting.title }}</h1>
+            <p style="color:var(--text-secondary);">
+                {{ meeting.scheduled_date|date:"Y-m-d H:i" }} · Attendance: {{ present_count }}/{{ total_count }} present
+            </p>
+        </div>
+        <span class="badge">{{ meeting.get_status_display }}</span>
+    </div>
+
+    {% if meeting.is_virtual %}
+    <p><a href="{% url 'board_meetings:join' meeting.pk %}" class="btn btn-primary">Join Video Meeting</a></p>
+    {% endif %}
+
+    <div style="margin:1rem 0;">
+        {% if meeting.status == "scheduled" %}
+        <form method="post" action="{% url 'board_meetings:set_status' meeting.pk 'in_session' %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary">Start Session</button>
+        </form>
+        {% elif meeting.status == "in_session" %}
+        <form method="post" action="{% url 'board_meetings:set_status' meeting.pk 'closed' %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn">Close Session</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <h3>Attendance</h3>
+    <table>
+        <tr><th>Name</th><th>Status</th><th></th></tr>
+        {% for row in attendance_rows %}
+        <tr>
+            <td>{{ row.user.get_full_name|default:row.user.username }}</td>
+            <td><span class="badge">{% if row.present %}Present{% else %}Absent{% endif %}</span></td>
+            <td>
+                <form method="post" action="{% url 'board_meetings:toggle_attendance' meeting.pk row.user.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn">{% if row.present %}Mark Absent{% else %}Mark Present{% endif %}</button>
+                </form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3">No attendee roster set for this meeting — add attendees via Admin Console, or councillors are used by default.</td></tr>
+        {% endfor %}
+    </table>
+
+    <h3 style="margin-top:1.5rem;">Agenda Progress</h3>
+    <table>
+        <tr><th>#</th><th>Item</th><th>Presenter</th><th>Status</th><th></th></tr>
+        {% for item in agenda_items %}
+        <tr>
+            <td>{{ item.order }}</td>
+            <td>{{ item.title }}</td>
+            <td>{{ item.presenter|default:"—" }}</td>
+            <td><span class="badge">{{ item.get_status_display }}</span></td>
+            <td>
+                {% if item.status != "current" %}
+                <form method="post" action="{% url 'board_meetings:set_agenda_status' meeting.pk item.pk 'current' %}" style="display:inline;">
+                    {% csrf_token %}<button type="submit" class="btn">Mark Current</button>
+                </form>
+                {% endif %}
+                {% if item.status != "done" %}
+                <form method="post" action="{% url 'board_meetings:set_agenda_status' meeting.pk item.pk 'done' %}" style="display:inline;">
+                    {% csrf_token %}<button type="submit" class="btn">Mark Done</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}<tr><td colspan="5">No agenda items yet — add them via the Admin Console.</td></tr>{% endfor %}
+    </table>
+
+    <h3 style="margin-top:1.5rem;">Live Notes</h3>
+    <form method="post" action="{% url 'board_meetings:save_notes' meeting.pk %}">
+        {% csrf_token %}
+        <textarea name="live_notes" rows="8" placeholder="Capture proceedings as the meeting happens — a starting point for formal minutes.">{{ meeting.live_notes }}</textarea>
+        <button type="submit" class="btn btn-primary" style="margin-top:0.5rem;">Save Notes</button>
+    </form>
+
+    <p style="margin-top:1.5rem;"><a href="{% url 'board_meetings:detail' meeting.pk %}">&larr; Back to Meeting Details</a></p>
+</div>
+{% endblock %}

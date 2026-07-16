@@ -1,154 +1,181 @@
 # iBeitbridge — Municipal Smart Integrated Document Management System
 
-A Django-based, rebranded build of the SIDMS (Smart Integrated Document
-Management System) concept, tailored for **Beitbridge Municipality,
-Zimbabwe**.
+A Django-based platform for **Beitbridge Municipality, Zimbabwe**, covering
+document management with AI/OCR, workflow approvals, board meeting and
+resolution tracking (including live meeting facilitation and in-system
+video conferencing), departmental administration, and notifications.
 
-Centralizes document management, AI-powered OCR/document intelligence
-(Google AI Studio / Gemini), workflow approvals, board meeting / resolution
-tracking, departmental administration, and in-app notifications into a
-single platform.
+## First-time setup — clean install
 
-## Rebranding this system
-
-Everything brand-related lives in **one place**: `ibeitbridge/settings.py`
-
-```python
-BRAND_NAME = "iBeitbridge — Municipal Smart Integrated Document Management System"
-BRAND_SHORT_NAME = "iBeitbridge"
-BRAND_COUNCIL = "Beitbridge Municipality"
-BRAND_PRIMARY_COLOR = "#0B5D3B"
-BRAND_ACCENT_COLOR = "#F2A900"
-```
-
-Change these four lines (plus `static/img/logo.png` if you add a logo) and
-the name/colors propagate everywhere via `core/context_processors.py`,
-which injects them into every template automatically.
-
-## Project structure
-
-```
-ibeitbridge/
-├── ibeitbridge/        # project settings, urls, wsgi/asgi
-├── core/                # shared base model, dashboard, branding, seed command
-├── accounts/            # custom User model, Roles (User & Role Management)
-├── departments/         # Department Management
-├── documents/           # Document Management (upload, versioning, categorization)
-├── ocr/                  # AI document intelligence — Google AI Studio (Gemini)
-├── workflows/           # Workflow Management (templates, steps, approvals)
-├── board_meetings/      # Meetings, Agenda, Resolutions, Votes, Committees
-├── notifications/       # In-app notification system
-├── templates/           # HTML templates (base.html has the branded shell)
-├── static/               # CSS/images
-└── requirements.txt
-```
-
-## Quick start (local/demo, SQLite)
+Migrations get regenerated fresh here rather than tracked incrementally,
+since the schema has changed a lot during development. Always start clean:
 
 ```bash
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
-cp .env.example .env             # edit as needed — add your Google AI Studio key
+cp .env.example .env             # then edit in your GOOGLE_AI_API_KEY, etc.
+
+# If db.sqlite3 or any migrations/ files already exist from a previous
+# attempt, delete them first so nothing conflicts:
+#   rm db.sqlite3
+#   find . -path "*/migrations/*.py" ! -name "__init__.py" -delete
 
 python manage.py makemigrations
 python manage.py migrate
-python manage.py seed_demo_data  # loads Beitbridge departments + roles
+python manage.py seed_demo_data   # departments, roles, committees, a sample meeting + resolution
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Visit `http://127.0.0.1:8000/` for the app, `/admin/` for the admin
-back-office (already re-branded via `admin.site.site_header` in
-`ibeitbridge/urls.py`).
+Visit `http://127.0.0.1:8000/` for the app, `/admin/` for Django's own
+back-office (superusers only for edits — see "Permissions model" below).
+
+**Going forward:** any time you pull an update to this codebase, just run
+`python manage.py makemigrations && python manage.py migrate` — no need to
+name individual apps, Django scans everything at once.
+
+## What's actually in the system right now
+
+| Area | What it does |
+|---|---|
+| **Accounts** | Custom User model, Roles (Town Clerk, Councillor, Department Head, etc.), department scoping |
+| **Documents** | Upload, AI/OCR extraction + summary (Gemini), duplicate detection (content hash), **view-only, in-browser preview for PDFs/images — never editable, never downloadable** |
+| **Workflows** | Multi-step approval chains with role-gated approve/reject, full audit trail |
+| **Board Meetings** | Scheduling, agenda, resolutions (WHEREAS/THEREFORE), council voting, Ministry-approval routing, **live "Run This Meeting" mode** (attendance, agenda progression, live notes), **in-system video calls** |
+| **Notifications** | In-app, triggered by workflow step transitions, with unread badge in nav |
+| **Admin Console** | Superuser-only frontend CRUD for Departments, Roles, Committees, Document Categories, Workflow Templates/Steps, Agenda Items, Resolutions, Votes, Meetings, Meeting Attendance — no need for Django's `/admin/` for day-to-day config |
+| **Manage Users** | Superuser-only frontend for creating/editing/deleting accounts, assigning departments & roles |
+| **System Overview** | Superuser-only dashboard of counts across every module |
+
+## Permissions model
+
+- **Any logged-in user**: browse non-confidential documents (+ their own department's), view workflows/meetings/resolutions, upload documents, start workflows
+- **Department Head** (`is_department_head=True`): can mark documents confidential
+- **Chairperson or staff**: can run a meeting (attendance, agenda progression, live notes), start/close a session
+- **Role holders** (e.g. "Department Head", "Town Clerk"): can approve/reject the workflow step requiring that role
+- **Staff** (`is_staff=True`): see everything regardless of department/confidentiality; can view (not edit/delete) documents in Django admin
+- **Superuser only**: Manage Users, Admin Console, System Overview, edit/delete anything in Django admin
 
 ## AI / OCR — Google AI Studio (Gemini)
 
-Document text extraction and summarization is powered by the **Gemini API
-via a Google AI Studio API key** — no local OCR engine, no GPU, no system
-dependencies.
+1. Get a key: https://aistudio.google.com/apikey
+2. **Use an auth key, not a legacy standard key** — Google already
+   rejects unrestricted standard keys, and will reject **all** standard
+   keys starting September 2026. All new keys created in AI Studio are
+   auth keys by default, so this is usually automatic if the key is
+   recent — double-check the "Key Type" column on the API Keys page.
+3. Add to `.env`: `GOOGLE_AI_API_KEY=your-key-here`
+4. `pip install google-genai` (the current SDK — the older
+   `google-generativeai` package and its `generate_content()` calls are
+   superseded by this)
+5. Default model is `gemini-3.5-flash` (set via `GOOGLE_AI_MODEL` in
+   `.env`) — **check https://ai.google.dev/gemini-api/docs/models
+   periodically**; Google has changed the recommended model more than
+   once already (gemini-2.0-flash was deprecated and shut down June 1,
+   2026).
 
-1. Get a free key: https://aistudio.google.com/app/apikey
-2. Add it to `.env`:
-   ```
-   GOOGLE_AI_API_KEY=your-key-here
-   GOOGLE_AI_MODEL=gemini-2.0-flash
-   ```
-3. `pip install google-generativeai` (already in `requirements.txt`)
+OCR runs synchronously on upload right now (see "Known limitations" below).
+Failures are logged via Python's `logging` module (visible in your
+`runserver` console) and the actual error message is stored on
+`OCRResult.error` and shown on the document's page — so a failure is
+always diagnosable, not a silent dead end.
 
-The pipeline lives in `ocr/tasks.py::process_document_ocr`. It uploads the
-document file to the Gemini API, extracts the text verbatim, and asks for
-a short 1–2 sentence summary in the same call. Results are stored on
-`OCRResult` (`extracted_text`, `summary`, `confidence_score`).
+## Documents — view-only, no downloads, ever
 
-Call it after a document upload, e.g. in a view or signal:
+This is enforced at multiple levels, not just a UI convention:
+- No edit form exists anywhere in the app for documents. Django admin
+  allows staff to **view** a document's record but only **superusers**
+  can change/delete it.
+- The raw `/media/` file path is never linked anywhere in the app — every
+  file access goes through a permission-checked view
+  (`documents:view_file`) that re-validates visibility on every request.
+- **PDFs, images, and plain text** preview inline in the browser.
+- **Word/Excel/PowerPoint files are never served for preview at all** —
+  browsers have no native renderer for these regardless of HTTP headers,
+  so rather than let the browser silently fall back to downloading, the
+  page shows the AI-extracted text instead.
+- Re-uploading the exact same file content (by SHA-256 hash, not just
+  filename) is blocked with a message pointing to the original.
 
-```python
-from ocr.tasks import process_document_ocr
-process_document_ocr(document)
-```
+**Honest limit:** no browser-based system can stop someone from using
+their own browser's "Save Page As" once pixels reach the screen. This
+removes every download affordance the app itself provides and blocks
+direct file-URL access — that's the real ceiling for any web app.
 
-In production, wrap this in a Celery task (see below) so the upload
-request doesn't block on the API round-trip.
+## Video conferencing — Jitsi Meet
 
-## Moving to production
+Meetings can enable **"Is virtual"** (Admin Console → Meetings, or at
+creation), which:
+- Generates a per-meeting passcode automatically, locking the video room
+- Restricts who can join via an optional attendee list (leave attendees
+  empty to allow any logged-in user; set specific attendees to restrict)
+- Embeds a real video/audio/screen-share call directly in the page — no
+  external app, no Zoom/Meet account needed
 
-1. **Switch to PostgreSQL** — set `DB_ENGINE=django.db.backends.postgresql`
-   in `.env`. Needed for full-text search over extracted document text and
-   JSONField metadata support.
-2. **Enable Celery + Redis** — uncomment the `CELERY_*` settings in
-   `settings.py`, run a Redis instance, and wrap `process_document_ocr()`
-   and `notifications/services.py::notify()` as real Celery tasks so
-   uploads and notifications don't block the request/response cycle.
-3. **Rate limits & retries** — the Gemini API has rate limits on free-tier
-   keys; add retry/backoff logic around `_run_gemini_ocr()` before
-   processing high volumes of documents.
-4. **Object-level permissions** — install `django-guardian` (already in
-   `requirements.txt`) for any `Document` marked `is_confidential=True`,
-   so confidential council documents are restricted beyond department-level
-   checks.
-5. **Document storage** — switch `DEFAULT_FILE_STORAGE` to
-   `django-storages`' S3Boto3Storage (or MinIO) instead of local disk.
-6. **Audit trail** — `django-simple-history` is included in requirements
-   but not yet wired into models. Add `HistoricalRecords()` to
-   `Resolution`, `Document`, and `WorkflowInstance` for a full audit log.
+**Important:** this defaults to `meet.jit.si`, Jitsi's free public test
+server. Per Jitsi's own documentation, it is **explicitly not intended
+for production use** — no uptime guarantee, shared capacity. The server
+address is a single setting (`JITSI_DOMAIN` in `.env`) specifically so
+moving to a self-hosted Jitsi instance or Jitsi as a Service (JaaS,
+8x8.vc) later is a one-line change, not a rebuild.
 
-## Board Meeting & Resolution module — design notes
+## Board Meeting & Resolution design notes
 
-This module was built around Beitbridge's actual governance structure:
-
-- **Committees** (Finance, Health & Housing, Environmental Management) can
-  review a resolution before it reaches full council — see the
-  `committee_review` status on `Resolution`.
+- **Committees** (Finance, Health & Housing, Environmental Management)
+  can review a resolution before full council — `committee_review` status.
 - **Resolution types** (`simple`, `concurrent`, `joint`, `administrative`)
   reflect that Simple/Concurrent resolutions carry no force of law, while
-  Joint/Administrative ones may require Town Clerk execution.
-- **Ministry oversight**: the Ministry of Local Government and Public
-  Works can rescind council resolutions and must approve budgets. Flip
-  `requires_ministry_approval=True` on budget/major resolutions to route
-  them through `pending_ministry_approval → ministry_approved/rescinded`
-  after the full council vote passes.
-- **Votes** are per-councillor, unique per resolution, tallied via the
-  `Resolution.vote_tally` property.
+  Joint/Administrative ones may need Town Clerk execution.
+- **Ministry oversight**: flip `requires_ministry_approval=True` on
+  budget/major resolutions to route them through
+  `pending_ministry_approval → ministry_approved/rescinded` after the
+  council vote passes, reflecting the Ministry of Local Government's
+  power to rescind resolutions and approve budgets.
+- **Sponsor is optional** — a resolution can exist unsponsored until a
+  councillor or the Town Clerk formally claims it.
+- Consider `django-fsm` or `django-viewflow` if you want hard guarantees
+  a resolution can't skip a status — right now any status can be set
+  directly via Admin Console/Django admin.
 
-Consider `django-fsm` or `django-viewflow` if you want hard guarantees
-that a resolution can't skip a status (e.g. `draft` straight to `passed`)
-— the current model allows any status to be set directly from the admin,
-which is fine for a first build but worth locking down before production.
-
-## What's a stub vs. production-ready
+## Known limitations (being upfront about what's not production-ready)
 
 | Area | Status |
 |---|---|
-| Models, admin, basic views/templates | Functional |
-| Auth (login/logout, custom User, roles) | Functional |
-| AI/OCR (Google AI Studio / Gemini) | Functional — needs a valid `GOOGLE_AI_API_KEY` in `.env` |
-| Async/Celery | Not wired up yet — settings commented out, calls run synchronously |
-| Object-level permissions (confidential docs) | Placeholder only |
-| PDF generation for resolutions/minutes | Not yet implemented (WeasyPrint in requirements, ready to use) |
-| Email notifications | Not yet implemented (in-app only) |
-| Frontend polish | Minimal CSS, functional but plain — swap in a proper design pass before demo/production |
+| AI/OCR | Runs synchronously on upload (blocks the request briefly). Move to Celery + Redis before high-volume use — settings are commented out and ready in `settings.py`. |
+| Video calls | Public Jitsi test server by default — swap `JITSI_DOMAIN` for a self-hosted/JaaS instance for real reliability. |
+| PDF export | Resolutions/minutes have no PDF generation yet (WeasyPrint is in `requirements.txt`, unused so far). |
+| Email notifications | In-app only — no email backend wired up. |
+| Object-level permissions | Confidential documents are department-scoped, not per-object (django-guardian is in requirements, not yet integrated). |
+| Audit trail | django-simple-history is in requirements but not yet added to models — add `HistoricalRecords()` to Resolution/Document/WorkflowInstance for a full change log. |
 
-This is a solid, correctly-modeled foundation you (or a dev team) can
-build on — not a finished, deployment-ready product.
+## Progressive Web App
+
+iBeitbridge is installable as a PWA (Add to Home Screen / desktop install
+via the browser's install icon). What that gets you:
+- App icon, standalone window (no browser chrome), splash screen
+- A basic offline fallback page if the network drops mid-navigation
+
+**Deliberately not cached: any actual data.** Documents, meetings,
+resolutions, and notifications are never cached by the service worker —
+only the static shell (CSS, logo, manifest). Serving stale municipal
+records offline would be worse than no offline support at all, and this
+is an authenticated system where cached HTML risks leaking between users
+on a shared device. If the network is down, you get a clear "you're
+offline" page, not stale/wrong data pretending to be current.
+
+Relevant files: `core/views.py` (`web_manifest`, `service_worker`,
+`offline_page`), served at `/manifest.json` and `/sw.js` (root-level, not
+under `/static/`, so the service worker's scope covers the whole site).
+Icons are pre-generated from the crest at `static/img/icon-*.png` — if
+you replace the logo, regenerate these (see the icon generation snippet
+in project history, or just create new 192/512/512-maskable/180 PNGs).
+
+## Rebranding
+
+Everything brand-related lives in `ibeitbridge/settings.py`:
+`BRAND_NAME`, `BRAND_SHORT_NAME`, `BRAND_COUNCIL`, `BRAND_PRIMARY_COLOR`,
+`BRAND_ACCENT_COLOR` — propagated everywhere via
+`core/context_processors.py`. Swap `static/img/logo.png` for a different
+crest and it updates in the topbar, login page, and landing page.

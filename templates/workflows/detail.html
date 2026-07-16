@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:700px;">
+    <h1>{{ instance.template.name }}</h1>
+    <p style="color:var(--text-secondary);">
+        Document: <a href="{% url 'documents:detail' instance.document.pk %}">{{ instance.document.title }}</a>
+        &nbsp;·&nbsp; <span class="badge">{{ instance.get_status_display }}</span>
+    </p>
+
+    <h3>Steps</h3>
+    <table>
+        <tr><th>#</th><th>Step</th><th>Required Role</th><th>Status</th></tr>
+        {% for row in step_rows %}
+        <tr>
+            <td>{{ row.step.order }}</td>
+            <td>{{ row.step.name }}</td>
+            <td>{{ row.step.required_role }}</td>
+            <td><span class="badge">{{ row.status }}</span></td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    {% if can_act %}
+    <div class="card" style="margin-top:1.25rem;background:rgba(242,169,0,0.1);border-color:rgba(242,169,0,0.35);">
+        <h3>Your action needed: {{ instance.current_step.name }}</h3>
+        <form method="post" action="{% url 'workflows:action' instance.pk %}">
+            {% csrf_token %}
+            <label for="comment">Comment (optional)</label>
+            <textarea name="comment" id="comment" rows="3"></textarea>
+            <div style="margin-top:0.75rem;">
+                <button type="submit" name="decision" value="approved" class="btn btn-primary">Approve</button>
+                <button type="submit" name="decision" value="rejected" class="btn btn-danger" style="margin-left:0.75rem;">Reject</button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    <h3 style="margin-top:1.5rem;">Action History</h3>
+    <table>
+        <tr><th>Step</th><th>Action</th><th>By</th><th>Comment</th><th>When</th></tr>
+        {% for a in actions %}
+        <tr>
+            <td>{{ a.step.name }}</td>
+            <td><span class="badge">{{ a.get_action_display }}</span></td>
+            <td>{{ a.created_by|default:"—" }}</td>
+            <td>{{ a.comment|default:"—" }}</td>
+            <td>{{ a.created_at|date:"Y-m-d H:i" }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="5">No actions yet.</td></tr>{% endfor %}
+    </table>
+
+    <p style="margin-top:1.5rem;"><a href="{% url 'workflows:list' %}">&larr; Back to Workflows</a></p>
+</div>
+{% endblock %}

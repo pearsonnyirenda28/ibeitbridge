@@ -1,9 +1,25 @@
+import mimetypes
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import Http404
+from django.http import Http404, FileResponse
 from .models import Document
 from .forms import DocumentUploadForm
+
+# Only these types can actually render inside a browser tab/iframe without
+# the browser falling back to "download it, I can't display this." Word,
+# Excel, PowerPoint, and similar formats have NO in-browser renderer in any
+# browser — no set of HTTP headers changes that. For those, we deliberately
+# never serve the raw file at all (see document_view_file below), so there
+# is no path that results in a download, ever.
+PREVIEWABLE_PREFIXES = ("application/pdf", "image/", "text/")
+
+
+def _is_previewable(document):
+    if not document.file:
+        return False
+    content_type, _ = mimetypes.guess_type(document.file.name)
+    return bool(content_type) and content_type.startswith(PREVIEWABLE_PREFIXES)
 
 
 def _visible_to(user, document):
@@ -32,7 +48,44 @@ def document_detail(request, pk):
     document = get_object_or_404(Document, pk=pk)
     if not _visible_to(request.user, document):
         raise Http404("Document not found.")
-    return render(request, "documents/detail.html", {"document": document})
+    return render(request, "documents/detail.html", {
+        "document": document, "is_previewable": _is_previewable(document),
+    })
+
+
+@login_required
+def document_view_file(request, pk):
+    """Streams the file content for in-browser viewing only — and ONLY for
+    file types a browser can actually render inline (PDF, images, plain
+    text). Word/Excel/PowerPoint have no browser-native renderer, so for
+    those this refuses to serve the raw bytes at all rather than letting
+    the browser silently fall back to a download. That's the only way to
+    make "no downloads, period" actually true rather than aspirational.
+
+    This also never links to document.file.url anywhere in the app — that
+    raw media URL bypasses every permission check below entirely (Django
+    serves /media/ with no auth in DEBUG). Routing through this view means
+    every file access re-checks visibility first.
+    """
+    document = get_object_or_404(Document, pk=pk)
+    if not _visible_to(request.user, document):
+        raise Http404("Document not found.")
+    if not document.file:
+        raise Http404("File not found.")
+    if not _is_previewable(document):
+        raise Http404("This file type can't be previewed in-browser.")
+
+    filename = document.file.name.rsplit("/", 1)[-1]
+    content_type, _ = mimetypes.guess_type(filename)
+    response = FileResponse(
+        document.file.open("rb"), filename=filename, as_attachment=False,
+        content_type=content_type or "application/octet-stream",
+    )
+    # Belt-and-suspenders: explicitly force inline even if something
+    # upstream (proxy, browser extension) tries to second-guess it.
+    response["Content-Disposition"] = f'inline; filename="{filename}"'
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @login_required
@@ -42,6 +95,7 @@ def document_upload(request):
         if form.is_valid():
             document = form.save(commit=False)
             document.created_by = request.user
+            document.content_hash = form.cleaned_data["content_hash"]
             if not request.user.is_staff and request.user.department:
                 document.department = request.user.department
             document.save()
@@ -57,8 +111,8 @@ def document_upload(request):
             elif document.ocr_status == "failed":
                 messages.warning(
                     request,
-                    f"'{document.title}' uploaded, but AI/OCR processing failed "
-                    "(check GOOGLE_AI_API_KEY in .env). The file is saved regardless.",
+                    f"'{document.title}' uploaded, but AI/OCR processing failed — "
+                    "see the error details on the document page.",
                 )
             return redirect("documents:list")
     else:

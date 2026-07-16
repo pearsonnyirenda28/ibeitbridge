@@ -74,6 +74,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.branding",
+                "notifications.context_processors.unread_count",
             ],
         },
     },
@@ -138,4 +139,20 @@ LOGOUT_REDIRECT_URL = "accounts:login"
 # reads from the environment / .env only.
 # ---------------------------------------------------------------------------
 GOOGLE_AI_API_KEY = os.environ.get("GOOGLE_AI_API_KEY", "")
-GOOGLE_AI_MODEL = os.environ.get("GOOGLE_AI_MODEL", "gemini-2.0-flash")
+# Model naming has moved fast: gemini-2.0-flash was deprecated and shut
+# down June 1, 2026. Current docs (as of mid-2026) show gemini-3.5-flash
+# as the standard example model for the Interactions API. Check
+# https://ai.google.dev/gemini-api/docs/models if this ever needs updating
+# again — Google has changed this more than once.
+GOOGLE_AI_MODEL = os.environ.get("GOOGLE_AI_MODEL", "gemini-3.5-flash")
+
+# ---------------------------------------------------------------------------
+# Video conferencing — Jitsi Meet
+# meet.jit.si (the default here) is Jitsi's free public server. Per Jitsi's
+# own documentation, it is explicitly for testing/prototyping and "not
+# meant for use in production applications" — no uptime guarantee, shared
+# capacity, no SLA. For real municipal use, either self-host Jitsi (free,
+# open-source, runs via Docker) or use Jitsi as a Service (JaaS, 8x8.vc),
+# then just change this one setting — nothing else in the code changes.
+# ---------------------------------------------------------------------------
+JITSI_DOMAIN = os.environ.get("JITSI_DOMAIN", "meet.jit.si")

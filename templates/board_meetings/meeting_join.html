@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block extra_head %}
+<script src="https://{{ JITSI_DOMAIN }}/external_api.js"></script>
+<style>
+    #jitsi-container {
+        width: 100%;
+        height: 75vh;
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        border: 1px solid var(--glass-border);
+        box-shadow: var(--glass-shadow);
+    }
+    #jitsi-error {
+        display: none;
+    }
+</style>
+{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+    <h1>{{ meeting.title }}</h1>
+    <a href="{% url 'board_meetings:detail' meeting.pk %}" class="btn">&larr; Back to Meeting</a>
+</div>
+
+<div id="jitsi-error" class="card" style="border-color:rgba(232,93,58,0.5);">
+    <strong>Couldn't load the video call.</strong>
+    <p style="color:var(--text-secondary);font-size:0.9rem;">
+        This usually means <code>{{ JITSI_DOMAIN }}</code> didn't respond — check your
+        internet connection, or that the video server address in settings is correct.
+        You can retry, or contact the meeting chairperson.
+    </p>
+    <button class="btn btn-primary" onclick="location.reload()">Retry</button>
+</div>
+
+<div id="jitsi-container"></div>
+
+<script>
+    (function () {
+        const container = document.querySelector('#jitsi-container');
+        const errorBox = document.querySelector('#jitsi-error');
+
+        if (typeof JitsiMeetExternalAPI === 'undefined') {
+            // The external_api.js script tag above failed to load or
+            // execute (network issue, ad-blocker, server down) — show a
+            // clear message instead of leaving a silent blank box.
+            container.style.display = 'none';
+            errorBox.style.display = 'block';
+            return;
+        }
+
+        const domain = "{{ JITSI_DOMAIN }}";
+        const options = {
+            roomName: "{{ meeting.room_name }}",
+            width: "100%",
+            height: "100%",
+            parentNode: container,
+            userInfo: {
+                displayName: "{{ user.get_full_name|default:user.username|escapejs }}"
+            },
+            configOverwrite: {
+                prejoinPageEnabled: true,
+            },
+            interfaceConfigOverwrite: {
+                SHOW_JITSI_WATERMARK: false,
+                SHOW_WATERMARK_FOR_GUESTS: false,
+            },
+        };
+
+        let api;
+        try {
+            api = new JitsiMeetExternalAPI(domain, options);
+        } catch (err) {
+            container.style.display = 'none';
+            errorBox.style.display = 'block';
+            return;
+        }
+
+        // Lock the room with a passcode known only to authorized, invited
+        // users — so even someone who obtains the raw room name can't
+        // join without it. Authorized users here already passed the
+        // Django-side attendee check, so this happens transparently.
+        api.addEventListener("videoConferenceJoined", () => {
+            api.executeCommand("password", "{{ meeting.passcode|escapejs }}");
+        });
+
+        // If the connection itself fails after setup (e.g. server dropped
+        // mid-load), surface that too rather than leaving a frozen iframe.
+        api.addEventListener("errorOccurred", () => {
+            container.style.display = 'none';
+            errorBox.style.display = 'block';
+        });
+    })();
+</script>
+{% endblock %}
