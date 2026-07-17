@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:560px;">
+    <h2>Start a workflow</h2>
+    <p style="color:var(--text-secondary);font-size:0.88rem;">
+        Choose a document and an approval template. The first person holding
+        the required role for step 1 will be notified.
+    </p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-primary">Start Workflow</button>
+        <a href="{% url 'workflows:list' %}" style="margin-left:1rem;">Cancel</a>
+    </form>
+</div>
+{% endblock %}

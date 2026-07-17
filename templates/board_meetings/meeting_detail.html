@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:760px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.5rem;">
+        <div>
+            <h1>{{ meeting.title }}</h1>
+            <p style="color:var(--text-secondary);">
+                {{ meeting.get_meeting_type_display }}
+                {% if meeting.committee %} · {{ meeting.committee }}{% endif %}
+                · {{ meeting.scheduled_date|date:"Y-m-d H:i" }}
+                {% if meeting.venue %} · {{ meeting.venue }}{% endif %}
+            </p>
+        </div>
+        <span class="badge">{{ meeting.get_status_display }}</span>
+    </div>
+
+    <p>Chairperson: {{ meeting.chairperson|default:"Not assigned" }}</p>
+
+    {% if request.user.is_staff or request.user.id == meeting.chairperson_id %}
+    <p><a href="{% url 'board_meetings:run' meeting.pk %}" class="btn btn-primary">Run This Meeting</a></p>
+    {% endif %}
+
+    {% if meeting.is_virtual %}
+        {% if can_join %}
+        <div class="card" style="background:rgba(242,169,0,0.1);border-color:rgba(242,169,0,0.35);">
+            <strong>Video conferencing is enabled for this meeting</strong>
+            <p style="color:var(--text-secondary);font-size:0.88rem;">
+                Joining opens an in-system video/audio call, locked with a room passcode —
+                no external app or account needed.
+            </p>
+            <a href="{% url 'board_meetings:join' meeting.pk %}" class="btn btn-primary">Join Video Meeting</a>
+        </div>
+        {% else %}
+        <div class="card">
+            <strong>Video conferencing is enabled for this meeting</strong>
+            <p style="color:var(--text-secondary);font-size:0.88rem;">
+                You haven't been added to this meeting's attendee list, so you can't join the call.
+                Contact the chairperson if you believe this is a mistake.
+            </p>
+        </div>
+        {% endif %}
+    {% else %}
+    <div class="card">
+        <p style="color:var(--text-secondary);font-size:0.88rem;margin:0;">
+            Video conferencing is not enabled for this meeting.
+            {% if request.user.is_superuser %}
+            Enable it via <a href="{% url 'core:admin_model_edit' 'meetings' meeting.pk %}">Edit this meeting</a>
+            in the Admin Console — check "Is virtual" and save.
+            {% endif %}
+        </p>
+    </div>
+    {% endif %}
+
+    <div style="margin-top:1rem;">
+        {% if meeting.status == "scheduled" %}
+        <form method="post" action="{% url 'board_meetings:set_status' meeting.pk 'in_session' %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn">Start Session</button>
+        </form>
+        {% elif meeting.status == "in_session" %}
+        <form method="post" action="{% url 'board_meetings:set_status' meeting.pk 'closed' %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn">Close Session</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <h3 style="margin-top:1.5rem;">Agenda</h3>
+    <table>
+        <tr><th>#</th><th>Item</th><th>Presenter</th></tr>
+        {% for item in agenda_items %}
+        <tr><td>{{ item.order }}</td><td>{{ item.title }}</td><td>{{ item.presenter|default:"—" }}</td></tr>
+        {% empty %}<tr><td colspan="3">No agenda items yet — add them via the Admin Console.</td></tr>{% endfor %}
+    </table>
+
+    <h3 style="margin-top:1.5rem;">Resolutions from this meeting</h3>
+    <table>
+        <tr><th>Number</th><th>Title</th><th>Status</th></tr>
+        {% for r in resolutions %}
+        <tr>
+            <td><a href="{% url 'board_meetings:resolution_detail' r.pk %}">{{ r.number }}</a></td>
+            <td>{{ r.title }}</td>
+            <td><span class="badge">{{ r.get_status_display }}</span></td>
+        </tr>
+        {% empty %}<tr><td colspan="3">No resolutions recorded yet.</td></tr>{% endfor %}
+    </table>
+
+    <p style="margin-top:1.5rem;"><a href="{% url 'board_meetings:list' %}">&larr; Back to Meetings</a></p>
+</div>
+{% endblock %}

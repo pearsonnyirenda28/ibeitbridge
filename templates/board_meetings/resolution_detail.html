@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+    <h1>{{ resolution.number }}: {{ resolution.title }}</h1>
+    <p><span class="badge">{{ resolution.get_status_display }}</span> — {{ resolution.get_resolution_type_display }}</p>
+    <h3>WHEREAS</h3>
+    <p>{{ resolution.whereas_clauses|linebreaks }}</p>
+    <h3>THEREFORE</h3>
+    <p>{{ resolution.therefore_clauses|linebreaks }}</p>
+    <h3>Votes</h3>
+    <p>Yes: {{ resolution.vote_tally.yes }} | No: {{ resolution.vote_tally.no }} | Abstain: {{ resolution.vote_tally.abstain }}</p>
+</div>
+{% endblock %}

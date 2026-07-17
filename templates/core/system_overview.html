@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>System Overview</h1>
+<p>{{ BRAND_COUNCIL }} — full oversight across every module.</p>
+
+<div class="grid">
+    <div class="card"><strong>{{ total_users }}</strong><br>Total Users<br><small>{{ active_users }} active · {{ staff_users }} staff</small></div>
+    <div class="card"><strong>{{ total_departments }}</strong><br>Departments</div>
+    <div class="card"><strong>{{ total_documents }}</strong><br>Documents<br><small>{{ confidential_documents }} confidential · {{ documents_pending_ocr }} pending AI/OCR</small></div>
+    <div class="card"><strong>{{ workflows_in_progress }}</strong><br>Workflows In Progress</div>
+    <div class="card"><strong>{{ upcoming_meetings }}</strong><br>Upcoming Meetings</div>
+    <div class="card"><strong>{{ resolutions_passed }}</strong><br>Resolutions Passed<br><small>{{ resolutions_pending_ministry }} pending Ministry approval</small></div>
+    <div class="card"><strong>{{ unread_notifications }}</strong><br>Unread Notifications</div>
+</div>
+
+<div style="margin-top:2rem;display:flex;gap:1.5rem;flex-wrap:wrap;">
+    <div style="flex:1;min-width:280px;">
+        <h3>Recently Added Users</h3>
+        <table>
+            <tr><th>Username</th><th>Department</th><th>Joined</th></tr>
+            {% for u in recent_users %}
+            <tr><td>{{ u.username }}</td><td>{{ u.department|default:"—" }}</td><td>{{ u.date_joined|date:"Y-m-d" }}</td></tr>
+            {% empty %}<tr><td colspan="3">No users yet.</td></tr>{% endfor %}
+        </table>
+        <p><a href="{% url 'accounts:user_list' %}">Manage all users →</a></p>
+    </div>
+    <div style="flex:1;min-width:280px;">
+        <h3>Recently Added Documents</h3>
+        <table>
+            <tr><th>Title</th><th>Department</th><th>Uploaded</th></tr>
+            {% for d in recent_documents %}
+            <tr><td>{{ d.title }}</td><td>{{ d.department }}</td><td>{{ d.created_at|date:"Y-m-d" }}</td></tr>
+            {% empty %}<tr><td colspan="3">No documents yet.</td></tr>{% endfor %}
+        </table>
+        <p><a href="{% url 'documents:list' %}">View all documents →</a></p>
+    </div>
+</div>
+{% endblock %}

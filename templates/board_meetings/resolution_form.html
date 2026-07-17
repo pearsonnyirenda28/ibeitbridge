@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:640px;">
+    <h2>Draft a Resolution</h2>
+    <p style="color:var(--text-secondary);font-size:0.88rem;">
+        Its number (e.g. RES-{% now "Y" %}-001) is assigned automatically once saved —
+        the sequence resets on its own every new year.
+    </p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-primary">Save Draft</button>
+        <a href="{% url 'board_meetings:resolution_list' %}" style="margin-left:1rem;">Cancel</a>
+    </form>
+</div>
+{% endblock %}

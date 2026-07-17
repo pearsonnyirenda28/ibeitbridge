@@ -1,0 +1,231 @@
+# iBeitbridge — Municipal Smart Integrated Document Management System
+
+A Django-based platform for **Beitbridge Municipality, Zimbabwe**, covering
+document management with AI/OCR, workflow approvals, board meeting and
+resolution tracking (including live meeting facilitation and in-system
+video conferencing), departmental administration, and notifications.
+
+## First-time setup — clean install
+
+Migrations get regenerated fresh here rather than tracked incrementally,
+since the schema has changed a lot during development. Always start clean:
+
+```bash
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+
+cp .env.example .env             # then edit in your GOOGLE_AI_API_KEY, etc.
+
+# If db.sqlite3 or any migrations/ files already exist from a previous
+# attempt, delete them first so nothing conflicts:
+#   rm db.sqlite3
+#   find . -path "*/migrations/*.py" ! -name "__init__.py" -delete
+
+python manage.py makemigrations
+python manage.py migrate
+python manage.py seed_demo_data   # departments, roles, committees, a sample meeting + resolution
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+Visit `http://127.0.0.1:8000/` for the app, `/admin/` for Django's own
+back-office (superusers only for edits — see "Permissions model" below).
+
+**Going forward:** any time you pull an update to this codebase, just run
+`python manage.py makemigrations && python manage.py migrate` — no need to
+name individual apps, Django scans everything at once.
+
+## What's actually in the system right now
+
+| Area | What it does |
+|---|---|
+| **Accounts** | Custom User model, Roles (Town Clerk, Councillor, Department Head, etc.), department scoping |
+| **Documents** | Upload, AI/OCR extraction + summary (Gemini), duplicate detection (content hash), **view-only, in-browser preview for PDFs/images — never editable, never downloadable** |
+| **Workflows** | Multi-step approval chains with role-gated approve/reject, full audit trail |
+| **Board Meetings** | Scheduling, agenda, resolutions (WHEREAS/THEREFORE), council voting, Ministry-approval routing, **live "Run This Meeting" mode** (attendance, agenda progression, live notes), **in-system video calls** |
+| **Notifications** | In-app, triggered by workflow step transitions, with unread badge in nav |
+| **Admin Console** | Superuser-only frontend CRUD for Departments, Roles, Committees, Document Categories, Workflow Templates/Steps, Agenda Items, Resolutions, Votes, Meetings, Meeting Attendance — no need for Django's `/admin/` for day-to-day config |
+| **Manage Users** | Superuser-only frontend for creating/editing/deleting accounts, assigning departments & roles |
+| **System Overview** | Superuser-only dashboard of counts across every module |
+
+## Permissions model
+
+- **Any logged-in user**: browse non-confidential documents (+ their own department's), view workflows/meetings/resolutions, upload documents, start workflows
+- **Department Head** (`is_department_head=True`): can mark documents confidential
+- **Chairperson or staff**: can run a meeting (attendance, agenda progression, live notes), start/close a session
+- **Role holders** (e.g. "Department Head", "Town Clerk"): can approve/reject the workflow step requiring that role
+- **Staff** (`is_staff=True`): see everything regardless of department/confidentiality; can view (not edit/delete) documents in Django admin
+- **Superuser only**: Manage Users, Admin Console, System Overview, edit/delete anything in Django admin
+
+## AI / OCR — Google AI Studio (Gemini)
+
+1. Get a key: https://aistudio.google.com/apikey
+2. **Use an auth key, not a legacy standard key** — Google already
+   rejects unrestricted standard keys, and will reject **all** standard
+   keys starting September 2026. All new keys created in AI Studio are
+   auth keys by default, so this is usually automatic if the key is
+   recent — double-check the "Key Type" column on the API Keys page.
+3. Add to `.env`: `GOOGLE_AI_API_KEY=your-key-here`
+4. `pip install google-genai` (the current SDK — the older
+   `google-generativeai` package and its `generate_content()` calls are
+   superseded by this)
+5. Default model is `gemini-3.5-flash` (set via `GOOGLE_AI_MODEL` in
+   `.env`) — **check https://ai.google.dev/gemini-api/docs/models
+   periodically**; Google has changed the recommended model more than
+   once already (gemini-2.0-flash was deprecated and shut down June 1,
+   2026).
+
+OCR runs synchronously on upload right now (see "Known limitations" below).
+Failures are logged via Python's `logging` module (visible in your
+`runserver` console) and the actual error message is stored on
+`OCRResult.error` and shown on the document's page — so a failure is
+always diagnosable, not a silent dead end.
+
+## Documents — view-only, no downloads, ever
+
+This is enforced at multiple levels, not just a UI convention:
+- No edit form exists anywhere in the app for documents. Django admin
+  allows staff to **view** a document's record but only **superusers**
+  can change/delete it.
+- The raw `/media/` file path is never linked anywhere in the app — every
+  file access goes through a permission-checked view
+  (`documents:view_file`) that re-validates visibility on every request.
+- **PDFs, images, and plain text** preview inline in the browser.
+- **Word/Excel/PowerPoint files are never served for preview at all** —
+  browsers have no native renderer for these regardless of HTTP headers,
+  so rather than let the browser silently fall back to downloading, the
+  page shows the AI-extracted text instead.
+- Re-uploading the exact same file content (by SHA-256 hash, not just
+  filename) is blocked with a message pointing to the original.
+
+**Honest limit:** no browser-based system can stop someone from using
+their own browser's "Save Page As" once pixels reach the screen. This
+removes every download affordance the app itself provides and blocks
+direct file-URL access — that's the real ceiling for any web app.
+
+## Video conferencing — Jitsi Meet
+
+Meetings can enable **"Is virtual"** (Admin Console → Meetings, or at
+creation), which:
+- Generates a per-meeting passcode automatically, locking the video room
+- Restricts who can join via an optional attendee list (leave attendees
+  empty to allow any logged-in user; set specific attendees to restrict)
+- Embeds a real video/audio/screen-share call directly in the page — no
+  external app, no Zoom/Meet account needed
+
+**Important:** this defaults to `meet.jit.si`, Jitsi's free public test
+server. Per Jitsi's own documentation, it is **explicitly not intended
+for production use** — no uptime guarantee, shared capacity. The server
+address is a single setting (`JITSI_DOMAIN` in `.env`) specifically so
+moving to a self-hosted Jitsi instance or Jitsi as a Service (JaaS,
+8x8.vc) later is a one-line change, not a rebuild.
+
+## Board Meeting & Resolution design notes
+
+- **Committees** (Finance, Health & Housing, Environmental Management)
+  can review a resolution before full council — `committee_review` status.
+- **Resolution types** (`simple`, `concurrent`, `joint`, `administrative`)
+  reflect that Simple/Concurrent resolutions carry no force of law, while
+  Joint/Administrative ones may need Town Clerk execution.
+- **Ministry oversight**: flip `requires_ministry_approval=True` on
+  budget/major resolutions to route them through
+  `pending_ministry_approval → ministry_approved/rescinded` after the
+  council vote passes, reflecting the Ministry of Local Government's
+  power to rescind resolutions and approve budgets.
+- **Sponsor is optional** — a resolution can exist unsponsored until a
+  councillor or the Town Clerk formally claims it.
+- **Numbering is automatic and resets yearly** — `RES-<year>-<sequence>`
+  is assigned on save if left blank, and since the prefix contains the
+  year, the sequence naturally restarts at 001 each new calendar year
+  with no manual reset needed. Superusers can still override a number
+  manually via the Admin Console if a correction is ever needed.
+- **Year switcher** at `/board-meetings/resolutions/` — a dropdown/link
+  row filtering resolutions to a specific calendar year, built from
+  whatever years actually have data (not a hardcoded list). This is
+  intentionally a filter within one database, not separate physical
+  databases per year — splitting a relational system like this across
+  databases would break foreign keys between Resolutions, Meetings,
+  Departments, and Users, and make cross-year reporting impossible.
+- Consider `django-fsm` or `django-viewflow` if you want hard guarantees
+  a resolution can't skip a status — right now any status can be set
+  directly via Admin Console/Django admin.
+
+## Known limitations (being upfront about what's not production-ready)
+
+| Area | Status |
+|---|---|
+| AI/OCR | Runs synchronously on upload (blocks the request briefly). Move to Celery + Redis before high-volume use — settings are commented out and ready in `settings.py`. |
+| Video calls | Public Jitsi test server by default — swap `JITSI_DOMAIN` for a self-hosted/JaaS instance for real reliability. |
+| PDF export | Resolutions/minutes have no PDF generation yet (WeasyPrint is in `requirements.txt`, unused so far). |
+| Email notifications | In-app only — no email backend wired up. |
+| Object-level permissions | Confidential documents are department-scoped, not per-object (django-guardian is in requirements, not yet integrated). |
+| Audit trail | django-simple-history is in requirements but not yet added to models — add `HistoricalRecords()` to Resolution/Document/WorkflowInstance for a full change log. |
+
+## Notifications — bell dropdown, sound, browser push
+
+The nav bell polls `/notifications/unread.json` every ~20 seconds and:
+- Updates the unread badge live
+- Plays a short synthesized "ding" (Web Audio API — no audio file to
+  host) when a genuinely new notification arrives since the last poll
+- Shows a real OS-level browser notification if permission was granted
+  (click "Enable alerts" in the dropdown — this is a real user gesture,
+  not requested automatically on page load, which browsers increasingly
+  block/penalize anyway)
+- Clicking an item marks it read via a small JSON endpoint and follows
+  its link, without a full page reload
+
+## Browser permissions — camera, microphone, location
+
+Each is tied to a real feature and requested only on explicit user
+action, never bundled together or requested on page load:
+
+- **Notifications**: the "Enable alerts" button in the bell dropdown.
+- **Camera**: the "Scan a paper document with camera" button on the
+  document upload page — captures a photo via `getUserMedia`, converts
+  it to a JPEG, and attaches it to the upload form as if it were a
+  regular file (still runs through the same AI/OCR + duplicate-detection
+  pipeline as any other upload).
+- **Camera + microphone for meetings**: handled entirely by Jitsi's own
+  pre-join screen (`prejoinPageEnabled: true` in `meeting_join.html`) —
+  already working, not duplicated with custom code.
+- **Location**: optional, only prompted when a chairperson clicks "Mark
+  Present" during a live meeting (`meeting_run.html`) — captures GPS
+  coordinates as an optional proof-of-presence stamp on
+  `MeetingAttendance`. Denying it still records attendance normally,
+  just without coordinates.
+
+Requesting permissions without a concrete feature behind them is both
+bad practice and something browsers actively flag/block — every prompt
+here is a direct result of the user clicking something that obviously
+needs that permission.
+
+## Progressive Web App
+
+iBeitbridge is installable as a PWA (Add to Home Screen / desktop install
+via the browser's install icon). What that gets you:
+- App icon, standalone window (no browser chrome), splash screen
+- A basic offline fallback page if the network drops mid-navigation
+
+**Deliberately not cached: any actual data.** Documents, meetings,
+resolutions, and notifications are never cached by the service worker —
+only the static shell (CSS, logo, manifest). Serving stale municipal
+records offline would be worse than no offline support at all, and this
+is an authenticated system where cached HTML risks leaking between users
+on a shared device. If the network is down, you get a clear "you're
+offline" page, not stale/wrong data pretending to be current.
+
+Relevant files: `core/views.py` (`web_manifest`, `service_worker`,
+`offline_page`), served at `/manifest.json` and `/sw.js` (root-level, not
+under `/static/`, so the service worker's scope covers the whole site).
+Icons are pre-generated from the crest at `static/img/icon-*.png` — if
+you replace the logo, regenerate these (see the icon generation snippet
+in project history, or just create new 192/512/512-maskable/180 PNGs).
+
+## Rebranding
+
+Everything brand-related lives in `ibeitbridge/settings.py`:
+`BRAND_NAME`, `BRAND_SHORT_NAME`, `BRAND_COUNCIL`, `BRAND_PRIMARY_COLOR`,
+`BRAND_ACCENT_COLOR` — propagated everywhere via
+`core/context_processors.py`. Swap `static/img/logo.png` for a different
+crest and it updates in the topbar, login page, and landing page.

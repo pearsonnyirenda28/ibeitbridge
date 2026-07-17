@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:700px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <h1>{{ document.title }}</h1>
+        {% if document.is_confidential %}<span class="badge">Confidential</span>{% endif %}
+    </div>
+
+    <p style="color:var(--text-secondary);">
+        {{ document.department }} · {{ document.category|default:"Uncategorized" }} · v{{ document.version }}
+    </p>
+
+    {% if document.description %}
+    <p>{{ document.description }}</p>
+    {% endif %}
+
+    {% if is_previewable %}
+    <p>
+        <a href="{% url 'documents:view_file' document.pk %}" class="btn btn-primary" target="_blank" rel="noopener">
+            View Document
+        </a>
+        <span style="color:var(--text-muted);font-size:0.8rem;margin-left:0.5rem;">
+            Opens in-browser — no download link is provided.
+        </span>
+    </p>
+
+    <div style="border:1px solid var(--glass-border);border-radius:var(--radius-md);overflow:hidden;margin-bottom:1rem;">
+        <iframe src="{% url 'documents:view_file' document.pk %}" style="width:100%;height:500px;border:none;background:#fff;" title="{{ document.title }}"></iframe>
+    </div>
+    {% else %}
+    <div class="alert">
+        <strong>In-browser preview isn't available for this file type</strong>
+        <p style="font-size:0.88rem;margin:0.4rem 0 0;">
+            Word, Excel, and PowerPoint files can't be rendered inside a browser tab —
+            no set of settings changes that, since browsers have no built-in viewer for
+            them. To keep this a strict no-download system, the original file isn't
+            served for preview at all. Use the AI-extracted text below instead.
+        </p>
+    </div>
+    {% endif %}
+
+    <h3>AI / OCR Status</h3>
+    <p><span class="badge">{{ document.get_ocr_status_display }}</span></p>
+
+    {% if document.ocr_result %}
+        {% if document.ocr_status == "failed" and document.ocr_result.error %}
+        <div class="alert alert-error">
+            <strong>AI/OCR failed:</strong> {{ document.ocr_result.error }}
+        </div>
+        {% endif %}
+        {% if document.ocr_result.summary %}
+        <h3>AI Summary</h3>
+        <p>{{ document.ocr_result.summary }}</p>
+        {% endif %}
+        {% if document.ocr_result.extracted_text %}
+        <h3>Extracted Text</h3>
+        <p style="white-space:pre-wrap;max-height:300px;overflow-y:auto;">{{ document.ocr_result.extracted_text }}</p>
+        {% endif %}
+    {% endif %}
+
+    <p style="margin-top:1.5rem;">
+        <small>Uploaded {{ document.created_at|date:"Y-m-d H:i" }}
+        {% if document.created_by %}by {{ document.created_by }}{% endif %}</small>
+    </p>
+
+    <a href="{% url 'documents:list' %}">&larr; Back to Documents</a>
+</div>
+{% endblock %}

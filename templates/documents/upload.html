@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:560px;">
+    <h2>Upload document</h2>
+    <p style="color:var(--text-secondary);font-size:0.88rem;">
+        Files are processed automatically by AI/OCR (Google AI Studio) for text
+        extraction and a short summary once uploaded.
+    </p>
+
+    <button type="button" id="scanBtn" class="btn" style="margin-bottom:1rem;">
+        📷 Scan a paper document with camera
+    </button>
+
+    <div id="scanPanel" style="display:none;margin-bottom:1rem;">
+        <video id="scanVideo" autoplay playsinline style="width:100%;border-radius:var(--radius-md);border:1px solid var(--glass-border);"></video>
+        <canvas id="scanCanvas" style="display:none;"></canvas>
+        <div style="margin-top:0.5rem;">
+            <button type="button" id="captureBtn" class="btn btn-primary">Capture</button>
+            <button type="button" id="cancelScanBtn" class="btn">Cancel</button>
+        </div>
+        <p id="scanError" style="color:#FFB6A0;font-size:0.85rem;display:none;"></p>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" id="uploadForm">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-primary">Upload</button>
+        <a href="{% url 'documents:list' %}" style="margin-left:1rem;">Cancel</a>
+    </form>
+</div>
+
+<script>
+(function () {
+    const scanBtn = document.getElementById('scanBtn');
+    const scanPanel = document.getElementById('scanPanel');
+    const video = document.getElementById('scanVideo');
+    const canvas = document.getElementById('scanCanvas');
+    const captureBtn = document.getElementById('captureBtn');
+    const cancelBtn = document.getElementById('cancelScanBtn');
+    const errorEl = document.getElementById('scanError');
+    const fileInput = document.querySelector('#uploadForm input[type="file"]');
+    let stream = null;
+
+    scanBtn.addEventListener('click', async () => {
+        errorEl.style.display = 'none';
+        try {
+            // Explicit user gesture (this click) triggers the browser's
+            // real camera permission prompt — never requested on page load.
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'environment' }
+            });
+            video.srcObject = stream;
+            scanPanel.style.display = 'block';
+            scanBtn.style.display = 'none';
+        } catch (err) {
+            errorEl.textContent = 'Camera access was denied or unavailable — you can still upload a file normally below.';
+            errorEl.style.display = 'block';
+        }
+    });
+
+    function stopScan() {
+        if (stream) stream.getTracks().forEach((t) => t.stop());
+        scanPanel.style.display = 'none';
+        scanBtn.style.display = 'inline-block';
+    }
+
+    cancelBtn.addEventListener('click', stopScan);
+
+    captureBtn.addEventListener('click', () => {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        canvas.toBlob((blob) => {
+            const file = new File([blob], `scanned-document-${Date.now()}.jpg`, { type: 'image/jpeg' });
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            fileInput.files = dt.files;
+            stopScan();
+        }, 'image/jpeg', 0.92);
+    });
+})();
+</script>
+{% endblock %}

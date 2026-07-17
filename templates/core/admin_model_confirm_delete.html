@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:500px;">
+    <h2>Delete this {{ entry.label|slice:":-1" }}?</h2>
+    <p>{{ obj }}</p>
+    <p style="color:var(--text-secondary);font-size:0.88rem;">
+        If other records still reference this, deletion will be blocked automatically.
+    </p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Yes, delete</button>
+        <a href="{% url 'core:admin_model_list' slug %}" style="margin-left:1rem;">Cancel</a>
+    </form>
+</div>
+{% endblock %}

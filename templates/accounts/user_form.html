@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:600px;">
+    <h2>
+        {% if mode == "create" %}Create New User{% else %}Edit User: {{ target_user.username }}{% endif %}
+    </h2>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">{% if mode == "create" %}Create User{% else %}Save Changes{% endif %}</button>
+        <a href="{% url 'accounts:user_list' %}" style="margin-left:1rem;">Cancel</a>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Admin Console</h1>
+<p style="color:var(--text-secondary);">
+    Manage every configurable part of {{ BRAND_SHORT_NAME }} from here — no need
+    for Django's own /admin/ back-office for day-to-day changes.
+</p>
+
+<div class="grid">
+    {% for entry in entries %}
+    <a href="{% url 'core:admin_model_list' entry.slug %}" class="card">
+        <strong>{{ entry.count }}</strong>
+        {{ entry.label }}
+    </a>
+    {% endfor %}
+</div>
+
+<p style="margin-top:1.5rem;color:var(--text-muted);font-size:0.85rem;">
+    Not seeing something? Documents, Notifications, and Workflow progress
+    records are intentionally left out of this console — they're either
+    view-only by design or generated automatically by the system.
+</p>
+{% endblock %}

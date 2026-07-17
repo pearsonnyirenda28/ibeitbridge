@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ BRAND_SHORT_NAME }}{% endblock %} — {{ BRAND_COUNCIL }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="/static/img/icon-192.png">
+    <link rel="apple-touch-icon" href="/static/img/icon-apple-180.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="{{ BRAND_PRIMARY_COLOR }}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="{{ BRAND_SHORT_NAME }}">
+    <link rel="stylesheet" href="/static/css/base.css">
+    <style>
+        :root {
+            --brand-primary: {{ BRAND_PRIMARY_COLOR }};
+            --brand-accent: {{ BRAND_ACCENT_COLOR }};
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <div class="bg-scene" aria-hidden="true">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <header class="topbar">
+        <div class="brand">
+            <img src="/static/img/logo.png" alt="{{ BRAND_COUNCIL }} crest" class="brand-logo">
+            <div class="brand-text">
+                <span class="brand-name">{{ BRAND_SHORT_NAME }}</span>
+                <span class="brand-council">{{ BRAND_COUNCIL }}</span>
+            </div>
+        </div>
+        {% if user.is_authenticated %}
+        <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">
+            <span></span><span></span><span></span>
+        </button>
+        <nav class="topnav" id="topNav">
+            <a href="{% url 'core:dashboard' %}">Dashboard</a>
+            <a href="{% url 'documents:list' %}">Documents</a>
+            <a href="{% url 'workflows:list' %}">Workflows</a>
+            <a href="{% url 'board_meetings:list' %}">Board Meetings</a>
+            <a href="{% url 'board_meetings:resolution_list' %}">Resolutions</a>
+
+            <div class="notif-bell-wrap">
+                <button id="notifBell" class="notif-bell" aria-label="Notifications" aria-expanded="false">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                    <span id="notifBadge" class="notif-badge" {% if not UNREAD_NOTIFICATIONS %}style="display:none;"{% endif %}>{{ UNREAD_NOTIFICATIONS }}</span>
+                </button>
+                <div id="notifDropdown" class="notif-dropdown">
+                    <div class="notif-dropdown-header">
+                        <strong>Notifications</strong>
+                        <button id="notifEnableBtn" class="btn" style="display:none;font-size:0.75rem;padding:0.3rem 0.6rem;">Enable alerts</button>
+                    </div>
+                    <div id="notifDropdownList" class="notif-dropdown-list">
+                        <p style="padding:1rem;color:var(--text-muted);font-size:0.85rem;">Loading…</p>
+                    </div>
+                    <a href="{% url 'notifications:list' %}" class="notif-dropdown-footer">See all notifications</a>
+                </div>
+            </div>
+
+            {% if user.is_superuser %}
+            <a href="{% url 'accounts:user_list' %}">Manage Users</a>
+            <a href="{% url 'core:admin_console' %}">Admin Console</a>
+            <a href="{% url 'core:system_overview' %}">System Overview</a>
+            {% endif %}
+            <form method="post" action="{% url 'accounts:logout' %}" class="logout-form">
+                {% csrf_token %}
+                <button type="submit" class="logout-link">Logout ({{ user.username }})</button>
+            </form>
+        </nav>
+        {% endif %}
+    </header>
+
+    <main class="content">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        &copy; {% now "Y" %} {{ BRAND_COUNCIL }} — {{ BRAND_NAME }}
+    </footer>
+
+    <script>
+        const navToggle = document.getElementById('navToggle');
+        const topNav = document.getElementById('topNav');
+        if (navToggle) {
+            navToggle.addEventListener('click', () => {
+                const isOpen = topNav.classList.toggle('open');
+                navToggle.classList.toggle('open', isOpen);
+                navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+        }
+    </script>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+                    // Silent failure is fine — the app works entirely
+                    // normally without the service worker, this only
+                    // affects installability and offline fallback.
+                });
+            });
+        }
+    </script>
+
+    {% if user.is_authenticated %}
+    <script>
+        (function () {
+            const bell = document.getElementById('notifBell');
+            const dropdown = document.getElementById('notifDropdown');
+            const badge = document.getElementById('notifBadge');
+            const list = document.getElementById('notifDropdownList');
+            const enableBtn = document.getElementById('notifEnableBtn');
+            let lastCount = {{ UNREAD_NOTIFICATIONS|default:0 }};
+            let dropdownLoaded = false;
+
+            function getCookie(name) {
+                const match = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+                return match ? match.pop() : '';
+            }
+
+            // Short two-tone "ding" synthesized directly — no audio file
+            // to fetch/host, works instantly, easy to theme later.
+            function playDing() {
+                try {
+                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    [880, 1320].forEach((freq, i) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.value = freq;
+                        gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.09);
+                        gain.gain.linearRampToValueAtTime(0.15, ctx.currentTime + i * 0.09 + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.09 + 0.25);
+                        osc.connect(gain).connect(ctx.destination);
+                        osc.start(ctx.currentTime + i * 0.09);
+                        osc.stop(ctx.currentTime + i * 0.09 + 0.3);
+                    });
+                } catch (e) { /* Web Audio unsupported — silently skip */ }
+            }
+
+            function updateEnableButton() {
+                if (typeof Notification === 'undefined') return;
+                enableBtn.style.display = Notification.permission === 'default' ? 'inline-block' : 'none';
+            }
+
+            if (enableBtn) {
+                enableBtn.addEventListener('click', () => {
+                    Notification.requestPermission().then(updateEnableButton);
+                });
+                updateEnableButton();
+            }
+
+            function renderItems(items) {
+                if (!items.length) {
+                    list.innerHTML = '<p style="padding:1rem;color:var(--text-muted);font-size:0.85rem;">No notifications yet.</p>';
+                    return;
+                }
+                list.innerHTML = items.map((n) => `
+                    <button class="notif-item ${n.is_read ? '' : 'unread'}" data-id="${n.id}" data-link="${n.link || ''}">
+                        <div class="notif-title">${n.title}</div>
+                        <div class="notif-message">${n.message}</div>
+                        <div class="notif-meta">${n.category} · ${n.created_at}</div>
+                    </button>
+                `).join('');
+                list.querySelectorAll('.notif-item').forEach((el) => {
+                    el.addEventListener('click', () => {
+                        const id = el.dataset.id;
+                        const link = el.dataset.link;
+                        fetch(`/notifications/${id}/read.json`, {
+                            method: 'POST',
+                            headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                        }).then(() => {
+                            if (link) window.location = link;
+                            else { el.classList.remove('unread'); poll(); }
+                        });
+                    });
+                });
+            }
+
+            function poll() {
+                fetch('/notifications/unread.json')
+                    .then((r) => r.json())
+                    .then((data) => {
+                        if (data.count > lastCount) {
+                            playDing();
+                            if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && data.items.length) {
+                                const newest = data.items[0];
+                                new Notification(newest.title, { body: newest.message, icon: '/static/img/icon-192.png' });
+                            }
+                        }
+                        lastCount = data.count;
+                        badge.textContent = data.count;
+                        badge.style.display = data.count ? 'inline-block' : 'none';
+                        if (dropdown.classList.contains('open') || !dropdownLoaded) {
+                            renderItems(data.items);
+                            dropdownLoaded = true;
+                        }
+                    })
+                    .catch(() => {});
+            }
+
+            bell.addEventListener('click', (e) => {
+                e.stopPropagation();
+                dropdown.classList.toggle('open');
+                bell.setAttribute('aria-expanded', dropdown.classList.contains('open'));
+                if (dropdown.classList.contains('open')) poll();
+            });
+            document.addEventListener('click', (e) => {
+                if (!dropdown.contains(e.target) && e.target !== bell) dropdown.classList.remove('open');
+            });
+
+            poll();
+            setInterval(poll, 20000);
+        })();
+    </script>
+    {% endif %}
+</body>
+</html>

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Welcome, {{ user.get_full_name|default:user.username }}</h1>
+<p>{{ BRAND_COUNCIL }} — {{ user.department|default:"No department assigned" }}</p>
+
+{% if user.is_superuser %}
+<div class="card card-admin">
+    <strong>Administration</strong>
+    <div style="margin-top:0.5rem;">
+        <a href="{% url 'core:system_overview' %}" style="margin-right:1.5rem;color:var(--gold);">System Overview</a>
+        <a href="{% url 'accounts:user_list' %}" style="margin-right:1.5rem;color:var(--gold);">Manage Users</a>
+        <a href="{% url 'core:admin_console' %}" style="color:var(--gold);">Admin Console</a>
+    </div>
+</div>
+{% endif %}
+
+<div class="grid">
+    {% for module in modules %}
+    <a href="{% url module.url %}" class="card">
+        <strong>{{ module.name }}</strong>
+    </a>
+    {% endfor %}
+</div>
+{% endblock %}

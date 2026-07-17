@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Departments</h1>
+<div class="grid">
+{% for d in departments %}
+<div class="card"><strong>{{ d.name }}</strong> ({{ d.code }})<br>Head: {{ d.head_of_department|default:"Vacant" }}</div>
+{% endfor %}
+</div>
+{% endblock %}

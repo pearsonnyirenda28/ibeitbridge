@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:480px;margin:3rem auto;text-align:center;">
+    <img src="/static/img/logo.png" alt="{{ BRAND_COUNCIL }} crest" style="height:100px;width:auto;margin-bottom:1rem;">
+    <h2>You're offline</h2>
+    <p style="color:var(--text-secondary);">
+        {{ BRAND_SHORT_NAME }} needs an internet connection to load documents, meetings,
+        and other municipal records — nothing sensitive is cached on this device.
+    </p>
+    <button class="btn btn-primary" onclick="location.reload()">Try Again</button>
+</div>
+{% endblock %}
