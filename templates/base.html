@@ -79,6 +79,22 @@
         {% endif %}
     </header>
 
+    {% if user.is_authenticated %}
+    <div id="sessionTimeoutModal" class="session-modal-overlay" style="display:none;">
+        <div class="session-modal">
+            <h2>Still there?</h2>
+            <p style="color:var(--text-secondary);">
+                You've been inactive for a while. For security, you'll be logged out
+                automatically in <strong id="sessionCountdown">60</strong> seconds.
+            </p>
+            <div style="display:flex;gap:0.75rem;margin-top:1rem;">
+                <button type="button" id="staySignedInBtn" class="btn btn-primary">Stay Signed In</button>
+                <button type="button" id="logoutNowBtn" class="btn">Log Out Now</button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <main class="content">
         {% if messages %}
             {% for message in messages %}
@@ -225,6 +241,74 @@
 
             poll();
             setInterval(poll, 20000);
+        })();
+    </script>
+
+    <script>
+        (function () {
+            const TIMEOUT_MS = {{ SESSION_TIMEOUT_SECONDS|default:1800 }} * 1000;
+            const WARNING_LEAD_MS = 60000; // show the modal 60s before logout
+            const modal = document.getElementById('sessionTimeoutModal');
+            const countdownEl = document.getElementById('sessionCountdown');
+            const stayBtn = document.getElementById('staySignedInBtn');
+            const logoutBtn = document.getElementById('logoutNowBtn');
+
+            let warnTimer, expireTimer, countdownInterval;
+
+            function getCookie(name) {
+                const match = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+                return match ? match.pop() : '';
+            }
+
+            function doLogout(expired) {
+                fetch('/accounts/logout/', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                }).finally(() => {
+                    window.location.href = '/accounts/login/' + (expired ? '?expired=1' : '');
+                });
+            }
+
+            function showWarning() {
+                let secondsLeft = Math.floor(WARNING_LEAD_MS / 1000);
+                countdownEl.textContent = secondsLeft;
+                modal.style.display = 'flex';
+                countdownInterval = setInterval(() => {
+                    secondsLeft -= 1;
+                    countdownEl.textContent = Math.max(secondsLeft, 0);
+                    if (secondsLeft <= 0) clearInterval(countdownInterval);
+                }, 1000);
+            }
+
+            function resetTimers() {
+                clearTimeout(warnTimer);
+                clearTimeout(expireTimer);
+                clearInterval(countdownInterval);
+                modal.style.display = 'none';
+                warnTimer = setTimeout(showWarning, TIMEOUT_MS - WARNING_LEAD_MS);
+                expireTimer = setTimeout(() => doLogout(true), TIMEOUT_MS);
+            }
+
+            // Genuine user interaction only — deliberately NOT tied to the
+            // notification poller above, or a forgotten-but-open tab would
+            // never time out (see settings.py comment for why this matters).
+            ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll'].forEach((evt) => {
+                document.addEventListener(evt, () => {
+                    // Only reset if the warning modal isn't showing — once
+                    // it's up, only an explicit button click should count,
+                    // not e.g. an incidental mouse twitch while away.
+                    if (modal.style.display === 'none') resetTimers();
+                }, { passive: true });
+            });
+
+            stayBtn.addEventListener('click', () => {
+                fetch('/session-ping/').catch(() => {}); // refresh server-side session too
+                resetTimers();
+            });
+
+            logoutBtn.addEventListener('click', () => doLogout(false));
+
+            resetTimers();
         })();
     </script>
     {% endif %}

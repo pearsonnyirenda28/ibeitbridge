@@ -298,3 +298,13 @@ def how_to_use(request):
     """Step-by-step usage guide covering every module — the practical
     counterpart to about_system's high-level overview."""
     return render(request, "core/how_to_use.html")
+
+
+@login_required
+def session_ping(request):
+    """Called only when the user explicitly clicks 'Stay logged in' on
+    the inactivity warning modal — refreshes the server-side session
+    (SESSION_SAVE_EVERY_REQUEST=True means just hitting this view does
+    it). Deliberately NOT called by any background polling, or it would
+    defeat the point of an inactivity timeout."""
+    return JsonResponse({"ok": True})

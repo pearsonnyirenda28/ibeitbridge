@@ -11,4 +11,5 @@ def branding(request):
         "BRAND_PRIMARY_COLOR": settings.BRAND_PRIMARY_COLOR,
         "BRAND_ACCENT_COLOR": settings.BRAND_ACCENT_COLOR,
         "JITSI_DOMAIN": settings.JITSI_DOMAIN,
+        "SESSION_TIMEOUT_SECONDS": settings.SESSION_TIMEOUT_SECONDS,
     }

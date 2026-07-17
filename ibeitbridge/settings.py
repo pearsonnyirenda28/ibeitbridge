@@ -126,6 +126,33 @@ LOGIN_REDIRECT_URL = "core:dashboard"
 LOGOUT_REDIRECT_URL = "accounts:login"
 
 # ---------------------------------------------------------------------------
+# Session timeout
+#
+# SESSION_TIMEOUT_SECONDS is used two ways:
+#   1. Server-side: SESSION_COOKIE_AGE — Django expires the session cookie
+#      after this many seconds regardless of anything else. This is the
+#      backstop that still works even with JavaScript disabled.
+#   2. Client-side: exposed via core/context_processors.py to drive the
+#      real inactivity detector in base.html, which watches for genuine
+#      user interaction (mouse/keyboard/touch) — NOT just "did any HTTP
+#      request happen." That distinction matters here specifically
+#      because the notification bell polls the server every 20 seconds
+#      in the background; if session refresh were tied to any request,
+#      a forgotten-but-open tab would never time out. The client-side
+#      timer is what actually enforces "logged out after N minutes of
+#      no one touching the keyboard/mouse."
+#
+# SESSION_SAVE_EVERY_REQUEST is deliberately True so that genuine activity
+# (actual page navigation, not background polling) does correctly extend
+# the server-side session too — the two layers work together, not against
+# each other.
+# ---------------------------------------------------------------------------
+SESSION_TIMEOUT_SECONDS = int(os.environ.get("SESSION_TIMEOUT_SECONDS", 1800))  # 30 minutes
+SESSION_COOKIE_AGE = SESSION_TIMEOUT_SECONDS
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+
+# ---------------------------------------------------------------------------
 # ASYNC / CELERY (OCR processing + notifications) — uncomment when Redis is
 # available. See README for setup instructions.
 # ---------------------------------------------------------------------------

@@ -504,3 +504,27 @@ form ul:not(.errorlist) input[type="checkbox"] { width: auto; }
 @media (max-width: 400px) {
     .grid { grid-template-columns: 1fr; }
 }
+
+/* Session timeout warning modal */
+.session-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(4, 20, 14, 0.75);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+.session-modal {
+    background: rgba(11, 42, 31, 0.95);
+    backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid var(--glass-border-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--glass-shadow);
+    padding: 1.75rem;
+    max-width: 420px;
+    width: 100%;
+}
+.session-modal h2 { margin-top: 0; }
