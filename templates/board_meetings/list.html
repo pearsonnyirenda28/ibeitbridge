@@ -5,16 +5,24 @@
     <a href="{% url 'board_meetings:create' %}" class="btn btn-primary">+ New Meeting</a>
 </div>
 <table>
-<tr><th>Title</th><th>Type</th><th>Date</th><th>Chair</th><th>Status</th><th>Video</th></tr>
-{% for m in meetings %}
+<tr><th>Title</th><th>Type</th><th>Date</th><th>Chair</th><th>Status</th><th>Video</th><th></th></tr>
+{% for row in rows %}
 <tr>
-    <td><a href="{% url 'board_meetings:detail' m.pk %}">{{ m.title }}</a></td>
-    <td>{{ m.get_meeting_type_display }}</td>
-    <td>{{ m.scheduled_date }}</td>
-    <td>{{ m.chairperson|default:"—" }}</td>
-    <td><span class="badge">{{ m.get_status_display }}</span></td>
-    <td>{% if m.is_virtual %}<span class="badge">Virtual</span>{% else %}—{% endif %}</td>
+    <td><a href="{% url 'board_meetings:detail' row.meeting.pk %}">{{ row.meeting.title }}</a></td>
+    <td>{{ row.meeting.get_meeting_type_display }}</td>
+    <td>{{ row.meeting.scheduled_date }}</td>
+    <td>{{ row.meeting.chairperson|default:"—" }}</td>
+    <td>
+        <span class="badge">{{ row.meeting.get_status_display }}</span>
+        {% if row.meeting.status == "in_session" %}<span class="badge" style="background:rgba(232,93,58,0.25);border-color:var(--danger);color:#FFD9CB;">🔴 Live</span>{% endif %}
+    </td>
+    <td>{% if row.meeting.is_virtual %}<span class="badge">Virtual</span>{% else %}—{% endif %}</td>
+    <td>
+        {% if row.can_join %}
+        <a href="{% url 'board_meetings:join' row.meeting.pk %}" class="btn btn-primary">Join</a>
+        {% endif %}
+    </td>
 </tr>
-{% empty %}<tr><td colspan="6">No meetings scheduled.</td></tr>{% endfor %}
+{% empty %}<tr><td colspan="7">No meetings scheduled.</td></tr>{% endfor %}
 </table>
 {% endblock %}

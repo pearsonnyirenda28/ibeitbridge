@@ -82,12 +82,20 @@
             api.executeCommand("password", "{{ meeting.passcode|escapejs }}");
         });
 
-        // If the connection itself fails after setup (e.g. server dropped
-        // mid-load), surface that too rather than leaving a frozen iframe.
-        api.addEventListener("errorOccurred", () => {
-            container.style.display = 'none';
-            errorBox.style.display = 'block';
+        // When the user hangs up / leaves the call (Jitsi's own "leave"
+        // button), send them back to the meeting page automatically
+        // instead of leaving them staring at a dead iframe.
+        api.addEventListener("readyToClose", () => {
+            window.location.href = "{% url 'board_meetings:detail' meeting.pk %}";
         });
+
+        // Deliberately NOT listening to the generic "errorOccurred" event
+        // to hide the whole call — Jitsi fires that for many minor,
+        // non-fatal issues (a participant's camera glitch, a transient
+        // reconnect) and Jitsi's own UI already shows its own connection
+        // status/reconnect indicator. Only a genuine failure to load the
+        // script or construct the API (handled above) shows our error
+        // panel — anything past that, trust Jitsi's own UI.
     })();
 </script>
 {% endblock %}

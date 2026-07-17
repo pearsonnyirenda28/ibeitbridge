@@ -12,7 +12,14 @@ User = get_user_model()
 @login_required
 def meeting_list(request):
     meetings = Meeting.objects.all()
-    return render(request, "board_meetings/list.html", {"meetings": meetings})
+    # Precomputed here (not in the template, which can't call methods with
+    # arguments) so the list can show a quick-join button without a click
+    # into the detail page first.
+    rows = [
+        {"meeting": m, "can_join": m.is_virtual and m.status != "closed" and m.is_authorized(request.user)}
+        for m in meetings
+    ]
+    return render(request, "board_meetings/list.html", {"rows": rows})
 
 
 @login_required
@@ -67,11 +74,15 @@ def meeting_set_status(request, pk, status):
             meeting.save(update_fields=["status"])
             if status == "in_session":
                 from notifications.services import notify_many
+                # Deep-link straight into the video call for virtual
+                # meetings — one click from notification to being in the
+                # room, instead of landing on the detail page first.
+                link = f"/board-meetings/{meeting.pk}/join/" if meeting.is_virtual else f"/board-meetings/{meeting.pk}/"
                 notify_many(
                     _attendance_roster(meeting), category="board_meeting",
                     title="Meeting has started",
-                    message=f"'{meeting.title}' is now in session.",
-                    link=f"/board-meetings/{meeting.pk}/",
+                    message=f"'{meeting.title}' is now in session.{' Tap to join the video call.' if meeting.is_virtual else ''}",
+                    link=link,
                 )
             messages.success(request, f"Meeting marked as '{meeting.get_status_display()}'.")
     return redirect("board_meetings:detail", pk=pk)
@@ -85,6 +96,9 @@ def meeting_join(request, pk):
         return redirect("board_meetings:detail", pk=pk)
     if not meeting.is_authorized(request.user):
         messages.error(request, "You haven't been invited to this meeting's video call.")
+        return redirect("board_meetings:detail", pk=pk)
+    if meeting.status == "closed":
+        messages.error(request, "This meeting has ended — the video call is no longer available.")
         return redirect("board_meetings:detail", pk=pk)
     return render(request, "board_meetings/meeting_join.html", {"meeting": meeting})
 
@@ -248,3 +262,43 @@ def meeting_save_notes(request, pk):
         meeting.save(update_fields=["live_notes"])
         messages.success(request, "Notes saved.")
     return redirect("board_meetings:run", pk=pk)
+
+
+@login_required
+def meeting_ics(request, pk):
+    """Downloads a calendar invite (.ics) for the meeting — this is a
+    generated calendar file, not a stored document, so it isn't subject
+    to the documents module's no-download policy (that applies to
+    uploaded municipal records, not on-the-fly calendar exports)."""
+    meeting = get_object_or_404(Meeting, pk=pk)
+    if not meeting.is_authorized(request.user) and not request.user.is_staff:
+        messages.error(request, "You don't have access to this meeting.")
+        return redirect("board_meetings:detail", pk=pk)
+
+    start = meeting.scheduled_date
+    end = start + timezone.timedelta(hours=1)
+    join_url = request.build_absolute_uri(f"/board-meetings/{meeting.pk}/join/") if meeting.is_virtual else ""
+    description = f"{meeting.get_meeting_type_display()} meeting."
+    if join_url:
+        description += f" Join online: {join_url}"
+
+    ics = "\r\n".join([
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//iBeitbridge//Board Meetings//EN",
+        "BEGIN:VEVENT",
+        f"UID:{meeting.pk}@ibeitbridge",
+        f"DTSTAMP:{timezone.now().strftime('%Y%m%dT%H%M%SZ')}",
+        f"DTSTART:{start.strftime('%Y%m%dT%H%M%SZ')}",
+        f"DTEND:{end.strftime('%Y%m%dT%H%M%SZ')}",
+        f"SUMMARY:{meeting.title}",
+        f"DESCRIPTION:{description}",
+        f"LOCATION:{meeting.venue or ('Virtual — ' + join_url if join_url else 'TBD')}",
+        "END:VEVENT",
+        "END:VCALENDAR",
+    ])
+
+    from django.http import HttpResponse
+    response = HttpResponse(ics, content_type="text/calendar")
+    response["Content-Disposition"] = f'attachment; filename="{meeting.title[:40]}.ics"'
+    return response

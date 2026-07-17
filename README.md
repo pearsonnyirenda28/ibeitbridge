@@ -121,6 +121,33 @@ address is a single setting (`JITSI_DOMAIN` in `.env`) specifically so
 moving to a self-hosted Jitsi instance or Jitsi as a Service (JaaS,
 8x8.vc) later is a one-line change, not a rebuild.
 
+### Full virtual meeting UX
+
+- **Quick-join from the meetings list** — a 🔴 Live badge and one-click
+  Join button appear directly on `/board-meetings/` for any in-session
+  meeting you're authorized for, no need to open the detail page first.
+- **Waiting-room messaging** — if the meeting hasn't started yet
+  (`status = scheduled`), the detail page tells you so but still lets
+  you join early to test camera/mic via Jitsi's pre-join screen.
+- **Can't join a meeting that's ended** — once a session is closed,
+  `meeting_join` refuses and redirects with a clear message, rather than
+  dropping you into a stale/empty room.
+- **Auto-redirect on hangup** — Jitsi's `readyToClose` event sends you
+  back to the meeting page automatically when you leave the call,
+  instead of leaving a dead iframe on screen.
+- **Copy Join Link** and **Add to Calendar** (`.ics` download, includes
+  the join URL in the description) on the meeting detail page.
+- **Deep-linked notifications** — the "meeting started" alert links
+  straight to the video call for virtual meetings, not just the detail
+  page, cutting the click count from notification to being in the room.
+- Camera/microphone permission and the mute/camera/screen-share/chat/
+  participant controls are all Jitsi's own built-in UI — nothing custom
+  needed there, and deliberately not duplicated.
+- The join page only shows a custom error panel for genuine failures
+  (script didn't load, API couldn't construct) — it no longer hides the
+  whole call on Jitsi's generic `errorOccurred` event, which fires for
+  many non-fatal blips and was too aggressive.
+
 ## Board Meeting & Resolution design notes
 
 - **Committees** (Finance, Health & Housing, Environmental Management)

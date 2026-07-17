@@ -9,6 +9,7 @@ urlpatterns = [
     path("<uuid:pk>/", views.meeting_detail, name="detail"),
     path("<uuid:pk>/status/<str:status>/", views.meeting_set_status, name="set_status"),
     path("<uuid:pk>/join/", views.meeting_join, name="join"),
+    path("<uuid:pk>/calendar.ics", views.meeting_ics, name="ics"),
     path("<uuid:pk>/run/", views.meeting_run, name="run"),
     path("<uuid:pk>/run/attendance/<int:user_id>/", views.meeting_toggle_attendance, name="toggle_attendance"),
     path("<uuid:pk>/run/agenda/<int:item_id>/<str:status>/", views.meeting_set_agenda_status, name="set_agenda_status"),

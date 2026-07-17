@@ -12,9 +12,14 @@
             </p>
         </div>
         <span class="badge">{{ meeting.get_status_display }}</span>
+        {% if meeting.status == "in_session" %}<span class="badge" style="background:rgba(232,93,58,0.25);border-color:var(--danger);color:#FFD9CB;">🔴 Live</span>{% endif %}
     </div>
 
     <p>Chairperson: {{ meeting.chairperson|default:"Not assigned" }}</p>
+
+    <p>
+        <a href="{% url 'board_meetings:ics' meeting.pk %}" class="btn">📅 Add to Calendar</a>
+    </p>
 
     {% if request.user.is_staff or request.user.id == meeting.chairperson_id %}
     <p><a href="{% url 'board_meetings:run' meeting.pk %}" class="btn btn-primary">Run This Meeting</a></p>
@@ -28,7 +33,13 @@
                 Joining opens an in-system video/audio call, locked with a room passcode —
                 no external app or account needed.
             </p>
+            {% if meeting.status == "scheduled" %}
+            <p style="color:var(--text-muted);font-size:0.85rem;">
+                ⏳ Waiting for the chairperson to start the session — you can still join early to test your camera/microphone.
+            </p>
+            {% endif %}
             <a href="{% url 'board_meetings:join' meeting.pk %}" class="btn btn-primary">Join Video Meeting</a>
+            <button type="button" class="btn" id="copyJoinLinkBtn">🔗 Copy Join Link</button>
         </div>
         {% else %}
         <div class="card">
@@ -87,4 +98,20 @@
 
     <p style="margin-top:1.5rem;"><a href="{% url 'board_meetings:list' %}">&larr; Back to Meetings</a></p>
 </div>
+
+<script>
+(function () {
+    const btn = document.getElementById('copyJoinLinkBtn');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+        const url = window.location.origin + "{% url 'board_meetings:join' meeting.pk %}";
+        navigator.clipboard.writeText(url).then(() => {
+            btn.textContent = '✓ Copied!';
+            setTimeout(() => { btn.textContent = '🔗 Copy Join Link'; }, 2000);
+        }).catch(() => {
+            alert('Could not copy automatically — link: ' + url);
+        });
+    });
+})();
+</script>
 {% endblock %}
