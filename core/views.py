@@ -280,3 +280,21 @@ def offline_page(request):
     network connection. Publicly accessible (no @login_required) since
     a logged-out, offline browser still needs somewhere to land."""
     return render(request, "core/offline.html")
+
+
+@login_required
+@user_passes_test(_is_admin)
+def about_system(request):
+    """Static info page — what iBeitbridge is, what it's built on, and
+    what it's for. Lives in the Admin Console since that's where a
+    superuser would look for this, but the content itself is just a
+    template, not per-request data."""
+    return render(request, "core/about_system.html")
+
+
+@login_required
+@user_passes_test(_is_admin)
+def how_to_use(request):
+    """Step-by-step usage guide covering every module — the practical
+    counterpart to about_system's high-level overview."""
+    return render(request, "core/how_to_use.html")

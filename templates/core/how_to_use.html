@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:800px;">
+    <h1>How to Use {{ BRAND_SHORT_NAME }}</h1>
+    <p style="color:var(--text-secondary);">A practical walkthrough of every module, organized by task.</p>
+
+    <h3>Getting started</h3>
+    <ol>
+        <li>Log in with the account your administrator created for you.</li>
+        <li>Your <strong>Dashboard</strong> is the home screen — tiles link to every module you have access to.</li>
+        <li>The <strong>bell icon</strong> in the top nav shows notifications. Click "Enable alerts" inside it to get real browser pop-ups even when the tab isn't focused.</li>
+    </ol>
+
+    <h3>Documents</h3>
+    <ol>
+        <li>Go to <strong>Documents → + Upload Document</strong>.</li>
+        <li>Either choose a file, or click <strong>"Scan a paper document with camera"</strong> to photograph a paper record directly (needs camera permission — only asked when you click this).</li>
+        <li>On save, AI/OCR runs automatically — a short summary and the extracted text appear on the document's page shortly after.</li>
+        <li>Click a document's title to <strong>view</strong> it. PDFs and images preview inline. Word/Excel/PowerPoint files can't be previewed in-browser (no browser can do this) — use the AI-extracted text instead.</li>
+        <li>Documents can never be edited or downloaded once uploaded — if something's wrong, upload a corrected version as a new document.</li>
+    </ol>
+
+    <h3>Workflows (approvals)</h3>
+    <ol>
+        <li>Go to <strong>Workflows → + Start Workflow</strong>, pick a document and a template (e.g. "Standard Document Approval").</li>
+        <li>Whoever holds the required role for the first step gets notified automatically.</li>
+        <li>Open the workflow to see step-by-step progress. If you hold the current step's role, you'll see <strong>Approve</strong> / <strong>Reject</strong> buttons with an optional comment.</li>
+        <li>Approving the last step marks the whole workflow approved and notifies the original uploader; rejecting stops it immediately.</li>
+    </ol>
+
+    <h3>Board Meetings</h3>
+    <ol>
+        <li><strong>Board Meetings → + New Meeting</strong> — set date, venue, chairperson, and optionally tick <strong>"Is virtual"</strong> for an in-system video call.</li>
+        <li>If you set an attendee list, only those people (plus staff/chair) can join the video call. Leave it empty to allow any logged-in user.</li>
+        <li>On the day: the chairperson or an admin clicks <strong>"Run This Meeting"</strong> from the meeting's page — this opens a live control panel for:
+            <ul>
+                <li><strong>Attendance</strong> — one-click Present/Absent per person (optionally asks for location as a proof-of-presence stamp)</li>
+                <li><strong>Agenda progress</strong> — mark items "Currently Discussing" or "Done" as the meeting moves along</li>
+                <li><strong>Live notes</strong> — a running text box for capturing proceedings, a starting point for formal minutes</li>
+            </ul>
+        </li>
+        <li>If the meeting is virtual, click <strong>"Join Video Meeting"</strong> — camera/microphone are requested by the video call's own pre-join screen, not by this app directly.</li>
+    </ol>
+
+    <h3>Resolutions</h3>
+    <ol>
+        <li><strong>Resolutions → + Draft Resolution</strong> (councillors, Town Clerk, or staff only).</li>
+        <li>Write the WHEREAS (background) and THEREFORE (the actual decision) clauses, link it to a meeting, and save — its number (e.g. RES-2027-001) is assigned automatically.</li>
+        <li>Use the <strong>year switcher</strong> at the top of the Resolutions list to browse past years.</li>
+        <li>As a resolution moves through committee review, a full council vote, and (for budget/major items) Ministry approval, everyone involved gets notified of each status change automatically — no matter who makes the change or from where.</li>
+    </ol>
+
+    <h3>For Superusers — Admin Console</h3>
+    <ol>
+        <li><strong>Manage Users</strong> — create accounts, assign departments and roles, promote to staff/superuser, deactivate or delete.</li>
+        <li><strong>Admin Console</strong> — manage Departments, Roles, Committees, Document Categories, Workflow Templates, Agenda Items, Resolutions, Votes, and Meetings directly, without needing Django's own `/admin/`.</li>
+        <li><strong>System Overview</strong> — live counts across every module: documents pending AI processing, workflows in progress, resolutions awaiting Ministry sign-off, unread notifications.</li>
+    </ol>
+
+    <h3>Tips</h3>
+    <ul>
+        <li>Install {{ BRAND_SHORT_NAME }} as an app: look for the install icon in your browser's address bar, or "Add to Home Screen" on mobile.</li>
+        <li>Everything works on mobile — tables scroll sideways if a screen is too narrow, and buttons are sized for tapping.</li>
+        <li>If something looks broken after an update, try a hard refresh (Ctrl+Shift+R / Cmd+Shift+R) to clear any cached page.</li>
+    </ul>
+
+    <p style="margin-top:1.5rem;"><a href="{% url 'core:about_system' %}">See "About {{ BRAND_SHORT_NAME }}" →</a></p>
+    <p><a href="{% url 'core:admin_console' %}">&larr; Back to Admin Console</a></p>
+</div>
+{% endblock %}
