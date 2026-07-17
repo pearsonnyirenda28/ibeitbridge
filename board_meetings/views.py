@@ -24,6 +24,15 @@ def meeting_create(request):
             meeting.created_by = request.user
             meeting.save()
             form.save_m2m()  # persist the selected attendees (M2M needs an explicit save)
+
+            from notifications.services import notify_many
+            notify_many(
+                _attendance_roster(meeting), category="board_meeting",
+                title="New meeting scheduled",
+                message=f"'{meeting.title}' is scheduled for {meeting.scheduled_date:%Y-%m-%d %H:%M}.",
+                link=f"/board-meetings/{meeting.pk}/",
+            )
+
             messages.success(request, f"Meeting '{meeting.title}' scheduled.")
             return redirect("board_meetings:list")
     else:
@@ -56,6 +65,14 @@ def meeting_set_status(request, pk, status):
         else:
             meeting.status = status
             meeting.save(update_fields=["status"])
+            if status == "in_session":
+                from notifications.services import notify_many
+                notify_many(
+                    _attendance_roster(meeting), category="board_meeting",
+                    title="Meeting has started",
+                    message=f"'{meeting.title}' is now in session.",
+                    link=f"/board-meetings/{meeting.pk}/",
+                )
             messages.success(request, f"Meeting marked as '{meeting.get_status_display()}'.")
     return redirect("board_meetings:detail", pk=pk)
 
@@ -108,6 +125,21 @@ def resolution_create(request):
             resolution.sponsor = resolution.sponsor or request.user
             resolution.created_by = request.user
             resolution.save()  # number auto-assigned here, see Resolution.save()
+
+            from notifications.services import notify
+            recipients = set()
+            if resolution.committee and resolution.committee.chairperson:
+                recipients.add(resolution.committee.chairperson)
+            if resolution.department.head_of_department:
+                recipients.add(resolution.department.head_of_department)
+            recipients.discard(request.user)
+            for person in recipients:
+                notify(
+                    person, category="board_meeting", title="New resolution drafted",
+                    message=f"{resolution.number}: '{resolution.title}' has been drafted.",
+                    link=f"/board-meetings/resolutions/{resolution.pk}/",
+                )
+
             messages.success(request, f"Resolution {resolution.number} drafted.")
             return redirect("board_meetings:resolution_detail", pk=resolution.pk)
     else:

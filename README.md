@@ -164,6 +164,38 @@ moving to a self-hosted Jitsi instance or Jitsi as a Service (JaaS,
 
 ## Notifications — bell dropdown, sound, browser push
 
+### What actually triggers a notification
+
+| Event | Who gets notified | Where it's wired |
+|---|---|---|
+| Document uploaded | Department head (if set, and not the uploader) | `documents/views.py::document_upload` |
+| Workflow step needs action | Whoever holds the required role for that step | `workflows/views.py` |
+| Workflow approved/rejected | The document's uploader | `workflows/views.py` |
+| Meeting scheduled | Meeting's attendee list (or all councillors if none set) | `board_meetings/views.py::meeting_create` |
+| Meeting session starts | Same roster as above | `board_meetings/views.py::meeting_set_status` |
+| Resolution drafted | Committee chair + department head | `board_meetings/views.py::resolution_create` |
+| **Resolution status changes** (committee review, full council vote, **passed**, **rejected**, pending/approved by Ministry) | Meeting attendees + sponsor | `board_meetings/signals.py` — a `post_save` signal, not a view |
+| New user account created | The new user (waiting on first login) | `accounts/views.py::user_create` |
+
+**Why the resolution status one is a signal, not a view call:** a
+resolution's status can change from the `resolution_create` view, the
+Admin Console's generic edit form, or Django admin directly. Putting the
+notification logic in a `pre_save`/`post_save` signal on the `Resolution`
+model (`board_meetings/signals.py`) means it fires no matter which path
+made the change — there's exactly one place this logic lives, so a
+future view can't accidentally forget to call it.
+
+### What's not covered (being upfront)
+
+This isn't literally every possible event — some genuinely aren't worth
+alerting on (marking individual attendance, saving live meeting notes,
+each vote cast individually) since that would just create notification
+noise. If there's a specific event missing that matters to you, it's a
+small addition to `notifications/services.py::notify()` /
+`notify_many()` wherever that event is handled.
+
+### Delivery mechanism
+
 The nav bell polls `/notifications/unread.json` every ~20 seconds and:
 - Updates the unread badge live
 - Plays a short synthesized "ding" (Web Audio API — no audio file to
@@ -185,7 +217,12 @@ action, never bundled together or requested on page load:
   document upload page — captures a photo via `getUserMedia`, converts
   it to a JPEG, and attaches it to the upload form as if it were a
   regular file (still runs through the same AI/OCR + duplicate-detection
-  pipeline as any other upload).
+  pipeline as any other upload). This is functionally the same idea as
+  Google Lens (camera + AI vision reading text) — there's no public
+  "Google Lens API" for third-party apps to embed, so this is built on
+  the Gemini multimodal API instead, which is arguably a better fit
+  anyway since it's tuned for document text extraction, not general
+  object recognition.
 - **Camera + microphone for meetings**: handled entirely by Jitsi's own
   pre-join screen (`prejoinPageEnabled: true` in `meeting_join.html`) —
   already working, not duplicated with custom code.
