@@ -106,6 +106,15 @@ def document_upload(request):
             from ocr.tasks import process_document_ocr
             process_document_ocr(document)
 
+            from notifications.services import notify
+            head = document.department.head_of_department
+            if head and head.id != request.user.id:
+                notify(
+                    head, category="document", title="New document uploaded",
+                    message=f"'{document.title}' was uploaded to {document.department}.",
+                    link=f"/documents/{document.pk}/",
+                )
+
             if document.ocr_status == "completed":
                 messages.success(request, f"'{document.title}' uploaded and processed by AI/OCR.")
             elif document.ocr_status == "failed":

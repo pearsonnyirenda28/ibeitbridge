@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+<div style="display:flex;justify-content:space-between;align-items:center;">
     <h1>Notifications</h1>
     {% if notifications %}
     <form method="post" action="{% url 'notifications:mark_all_read' %}">
@@ -12,7 +12,7 @@
 
 {% for n in notifications %}
 <div class="card" {% if not n.is_read %}style="border-color:rgba(242,169,0,0.5);"{% endif %}>
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.75rem;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;">
         <div>
             <strong>{{ n.title }}</strong> <span class="badge">{{ n.get_category_display }}</span>
             {% if not n.is_read %}<span class="badge" style="margin-left:0.3rem;">New</span>{% endif %}

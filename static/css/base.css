@@ -365,18 +365,6 @@ th {
     letter-spacing: 0.04em;
 }
 tr:last-child td { border-bottom: none; }
-
-/* Responsive tables — every table site-wide scrolls horizontally on
-   narrow screens instead of squeezing columns unreadably or breaking
-   layout. No per-template wrapper divs needed. */
-@media (max-width: 680px) {
-    table {
-        display: block;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        white-space: nowrap;
-    }
-}
 td a { color: var(--gold); text-decoration: none; }
 td a:hover { text-decoration: underline; }
 
@@ -471,36 +459,3 @@ form ul:not(.errorlist) {
 form ul:not(.errorlist) li { padding: 0.2rem 0; }
 form ul:not(.errorlist) label { display: inline; color: var(--text-primary); margin-left: 0.4rem; }
 form ul:not(.errorlist) input[type="checkbox"] { width: auto; }
-
-/* ---------------------------------------------------------------------
-   Mobile refinements — tighter spacing, comfortable touch targets.
-   Layout structure (topbar, nav, cards, tables) is already responsive
-   via the rules above; this block fine-tunes density and tap sizing.
-   ------------------------------------------------------------------- */
-@media (max-width: 640px) {
-    .content { padding: 1.25rem 1rem; }
-    h1 { font-size: 1.5rem; }
-    h2 { font-size: 1.2rem; }
-    .card { padding: 1.1rem; }
-    .grid { grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-
-    /* Comfortable tap targets (Apple/Google guidance: ~44px) */
-    .btn, button, input[type="submit"] {
-        padding: 0.7rem 1.1rem;
-        font-size: 0.92rem;
-    }
-    input[type="text"], input[type="password"], input[type="email"],
-    input[type="number"], input[type="date"], input[type="datetime-local"],
-    select, textarea {
-        padding: 0.75rem 0.9rem;
-        font-size: 1rem; /* prevents iOS Safari auto-zoom on focus */
-    }
-
-    /* Stacked action buttons in table cells (Edit | Delete etc.) get
-       breathing room instead of crowding on a narrow column */
-    td .btn, td a { display: inline-block; margin: 0.15rem 0; }
-}
-
-@media (max-width: 400px) {
-    .grid { grid-template-columns: 1fr; }
-}

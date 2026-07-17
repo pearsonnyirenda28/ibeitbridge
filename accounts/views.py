@@ -28,6 +28,13 @@ def user_create(request):
         form = AdminUserCreateForm(request.POST)
         if form.is_valid():
             user = form.save()
+            from django.conf import settings
+            from notifications.services import notify
+            notify(
+                user, category="system", title=f"Welcome to {settings.BRAND_SHORT_NAME}",
+                message="Your account has been created. Explore the dashboard to get started.",
+                link="/dashboard/",
+            )
             messages.success(request, f"User '{user.username}' created.")
             return redirect("accounts:user_list")
     else:
