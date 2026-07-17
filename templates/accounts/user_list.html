@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<div style="display:flex;justify-content:space-between;align-items:center;">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
     <h1>Manage Users</h1>
     <a href="{% url 'accounts:user_create' %}" class="btn btn-primary">+ New User</a>
 </div>

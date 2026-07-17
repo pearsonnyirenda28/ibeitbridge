@@ -162,6 +162,25 @@ moving to a self-hosted Jitsi instance or Jitsi as a Service (JaaS,
 | Object-level permissions | Confidential documents are department-scoped, not per-object (django-guardian is in requirements, not yet integrated). |
 | Audit trail | django-simple-history is in requirements but not yet added to models — add `HistoricalRecords()` to Resolution/Document/WorkflowInstance for a full change log. |
 
+## Mobile-friendly
+
+No separate mobile app or codebase — the same Django templates adapt via
+CSS:
+- Hamburger nav under 768px (already existed)
+- **Every table site-wide scrolls horizontally on narrow screens** rather
+  than squeezing columns unreadably — one CSS rule, no per-template
+  wrapper divs needed (`static/css/base.css`)
+- Header rows (title + action button) wrap onto two lines instead of
+  overflowing when both don't fit on one line
+- Comfortable tap targets (~44px) on buttons/inputs under 640px, and
+  form inputs sized to prevent iOS Safari's auto-zoom-on-focus quirk
+- The notification dropdown, video call embed, and PWA install/icons all
+  already scale to phone-sized viewports (`vh`/`vw`-based sizing, no
+  fixed pixel widths)
+
+Test via any browser's device toolbar (F12 → toggle device toolbar in
+Chrome/Firefox) — no separate mobile build step required.
+
 ## Notifications — bell dropdown, sound, browser push
 
 The nav bell polls `/notifications/unread.json` every ~20 seconds and:

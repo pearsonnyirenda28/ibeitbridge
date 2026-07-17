@@ -16,7 +16,7 @@
 </style>
 {% endblock %}
 {% block content %}
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
     <h1>{{ meeting.title }}</h1>
     <a href="{% url 'board_meetings:detail' meeting.pk %}" class="btn">&larr; Back to Meeting</a>
 </div>

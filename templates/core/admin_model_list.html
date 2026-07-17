@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<div style="display:flex;justify-content:space-between;align-items:center;">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
     <h1>{{ entry.label }}</h1>
     <div>
         <a href="{% url 'core:admin_console' %}" class="btn" style="margin-right:0.5rem;">&larr; Admin Console</a>

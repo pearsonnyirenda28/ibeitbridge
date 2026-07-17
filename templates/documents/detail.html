@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="card" style="max-width:700px;">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.75rem;">
         <h1>{{ document.title }}</h1>
         {% if document.is_confidential %}<span class="badge">Confidential</span>{% endif %}
     </div>
