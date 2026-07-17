@@ -6,6 +6,11 @@
     for Django's own /admin/ back-office for day-to-day changes.
 </p>
 
+<div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:1.5rem;">
+    <a href="{% url 'core:how_to_use' %}" class="btn btn-primary">📖 How to Use This System</a>
+    <a href="{% url 'core:about_system' %}" class="btn">ℹ️ About {{ BRAND_SHORT_NAME }}</a>
+</div>
+
 <div class="grid">
     {% for entry in entries %}
     <a href="{% url 'core:admin_model_list' entry.slug %}" class="card">
