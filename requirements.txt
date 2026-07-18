@@ -6,6 +6,9 @@ celery>=5.3                 # async task queue (AI/OCR processing, notification 
 redis>=5.0                   # celery broker
 google-genai>=1.0            # Google Gen AI SDK (Interactions API) — used for OCR/document intelligence
 Pillow>=10.0                 # image handling
+python-docx>=1.1             # generates meeting minutes as .docx
+pyzipper>=0.3                # AES-256 encrypted zip wrapper for minutes export (NOT the weak
+                              # legacy encryption in Python's built-in zipfile module)
 django-storages>=1.14        # S3/MinIO backend for document storage in production
 WeasyPrint>=61               # PDF generation for resolutions/minutes
 python-decouple>=3.8         # cleaner environment variable management

@@ -121,6 +121,52 @@ address is a single setting (`JITSI_DOMAIN` in `.env`) specifically so
 moving to a self-hosted Jitsi instance or Jitsi as a Service (JaaS,
 8x8.vc) later is a one-line change, not a rebuild.
 
+### Recording (chairperson / co-chairs only)
+
+**Honest limitation, stated plainly:** this system has no server-side
+recording storage of its own. Jitsi's public test server routes
+recordings to the recording user's **own Dropbox account** via its own
+OAuth prompt — iBeitbridge has no control over where the file ends up in
+that flow, and can't pull it back into the system automatically. For
+recordings that land inside iBeitbridge itself, the video server needs
+to be **self-hosted with Jibri** (Jitsi's recording component) — a
+separate infrastructure project, not something this codebase alone
+provides.
+
+What *is* built: role-gated Start/Stop Recording buttons
+(`meeting_join.html`), visible only to the chairperson, any designated
+co-chair/vice-chair (`Meeting.co_chairs`), or staff — wired to Jitsi's
+actual `startRecording`/`stopRecording` API commands, with the Dropbox
+caveat stated directly in the UI, not just buried in this README.
+
+### Minutes — dedicated editor + encrypted export
+
+- **`Meeting.minute_taker`** — a specific person assigned to write the
+  formal minutes, separate from who's chairing.
+- **`/board-meetings/<id>/minutes/`** — a structured editor (pre-filled
+  from the live session notes if any exist) restricted to the
+  chair/co-chairs/minute-taker. A `minutes_finalized` flag marks a
+  record as done.
+- **`/board-meetings/<id>/minutes/export/`** — generates the minutes as
+  a real `.docx` (via `python-docx` — title, meta table, attendance,
+  agenda, resolutions, and the minutes body) and wraps it in a
+  **genuinely AES-256 encrypted zip** (`pyzipper`) using a password you
+  choose at export time. The password isn't stored anywhere — it's your
+  responsibility to share it separately with whoever needs to open the
+  file.
+
+**Why a zip wrapper instead of a "native" password-protected .docx**:
+Word's own encryption (MS-OFFCRYPTO's Agile Encryption) is a fairly
+involved proprietary format that no well-maintained pure-Python library
+reliably implements for *writing*. Wrapping the plain `.docx` in an
+AES-256 encrypted zip is the standard, honest way to deliver a file
+that's actually encrypted — openable with 7-Zip/WinZip/any OS's native
+zip support, at the cost of an extra "extract with password, then open
+the .docx" step versus Word prompting for a password directly. Python's
+*built-in* `zipfile` module was deliberately not used for this — its
+zip encryption (ZipCrypto) is legacy and trivially breakable; `pyzipper`
+implements real AES-256.
+
 ### Full virtual meeting UX
 
 - **Quick-join from the meetings list** — a 🔴 Live badge and one-click

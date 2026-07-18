@@ -25,6 +25,10 @@
     <p><a href="{% url 'board_meetings:run' meeting.pk %}" class="btn btn-primary">Run This Meeting</a></p>
     {% endif %}
 
+    {% if can_edit_minutes %}
+    <p><a href="{% url 'board_meetings:minutes_edit' meeting.pk %}" class="btn">📝 Minutes {% if meeting.minutes_finalized %}(Finalized){% endif %}</a></p>
+    {% endif %}
+
     {% if meeting.is_virtual %}
         {% if can_join %}
         <div class="card" style="background:rgba(242,169,0,0.1);border-color:rgba(242,169,0,0.35);">
