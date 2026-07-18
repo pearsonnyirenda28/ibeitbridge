@@ -189,11 +189,38 @@ moving to a self-hosted Jitsi instance or Jitsi as a Service (JaaS,
 | Object-level permissions | Confidential documents are department-scoped, not per-object (django-guardian is in requirements, not yet integrated). |
 | Audit trail | django-simple-history is in requirements but not yet added to models — add `HistoricalRecords()` to Resolution/Document/WorkflowInstance for a full change log. |
 
+## Navigation — persistent left sidebar
+
+Switched from a horizontal top nav to a **persistent left sidebar**
+(desktop/tablet ≥900px) that collapses to an off-canvas drawer, toggled
+by a hamburger button, below that width.
+
+**Why not a hamburger menu on desktop too** (a reasonable-sounding idea
+that's actually a well-documented UX anti-pattern): hiding navigation
+behind a menu icon makes sense on mobile because there's no room to show
+it inline — a forced tradeoff. On a wide screen, the opposite is true:
+there's abundant space, so hiding nav there wastes it and measurably
+hurts feature discoverability (people don't go looking for things they
+don't know exist). A persistent sidebar gets the "clean, uncluttered"
+feeling without that cost, and — the more important reason for a system
+with this many modules — it **scales indefinitely** as more sections get
+added, unlike a horizontal bar that just runs out of room (which is
+exactly what was starting to happen: 6 nav items + notifications + 3
+superuser-only links + logout, all crammed into one row).
+
+- Active-page highlighting in the sidebar (based on the current URL)
+- Superuser-only links (Manage Users, Admin Console, System Overview)
+  grouped under an "Administration" section label, visually separated
+  from regular navigation
+- Below 900px: sidebar becomes an off-canvas drawer, opened via
+  hamburger, closable by tapping the scrim overlay or a nav link
+- Guest pages (login, landing) keep the simpler original top-bar-with-
+  brand layout, since there's no sidebar to show before logging in
+
 ## Mobile-friendly
 
 No separate mobile app or codebase — the same Django templates adapt via
 CSS:
-- Hamburger nav under 768px (already existed)
 - **Every table site-wide scrolls horizontally on narrow screens** rather
   than squeezing columns unreadably — one CSS rule, no per-template
   wrapper divs needed (`static/css/base.css`)
