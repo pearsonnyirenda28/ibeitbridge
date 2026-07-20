@@ -30,8 +30,8 @@
         <div class="blob blob-2"></div>
     </div>
 
-    {% if user.is_authenticated %}
     <div class="app-shell">
+        {% if user.is_authenticated %}
         <div class="sidebar-scrim" id="sidebarScrim"></div>
         <aside class="sidebar" id="sidebar">
             <div class="sidebar-brand">
@@ -87,8 +87,10 @@
                 </form>
             </div>
         </aside>
+        {% endif %}
 
         <div class="main-area">
+            {% if user.is_authenticated %}
             <header class="topbar">
                 <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">
                     <span></span><span></span><span></span>
@@ -112,6 +114,17 @@
                     </div>
                 </div>
             </header>
+            {% else %}
+            <header class="topbar topbar-guest">
+                <div class="brand">
+                    <img src="/static/img/logo.png" alt="{{ BRAND_COUNCIL }} crest" class="brand-logo">
+                    <div class="brand-text">
+                        <span class="brand-name">{{ BRAND_SHORT_NAME }}</span>
+                        <span class="brand-council">{{ BRAND_COUNCIL }}</span>
+                    </div>
+                </div>
+            </header>
+            {% endif %}
 
             <main class="content">
                 {% if messages %}
@@ -127,30 +140,6 @@
             </footer>
         </div>
     </div>
-    {% else %}
-    <header class="topbar topbar-guest">
-        <div class="brand">
-            <img src="/static/img/logo.png" alt="{{ BRAND_COUNCIL }} crest" class="brand-logo">
-            <div class="brand-text">
-                <span class="brand-name">{{ BRAND_SHORT_NAME }}</span>
-                <span class="brand-council">{{ BRAND_COUNCIL }}</span>
-            </div>
-        </div>
-    </header>
-
-    <main class="content">
-        {% if messages %}
-            {% for message in messages %}
-                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-            {% endfor %}
-        {% endif %}
-        {% block content %}{% endblock %}
-    </main>
-
-    <footer class="footer">
-        &copy; {% now "Y" %} {{ BRAND_COUNCIL }} — {{ BRAND_NAME }}
-    </footer>
-    {% endif %}
 
     <script>
         // Sidebar toggle (mobile/tablet — off-canvas drawer, scrim-dismissible)
