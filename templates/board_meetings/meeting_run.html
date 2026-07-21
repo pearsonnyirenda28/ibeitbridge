@@ -11,8 +11,10 @@
         <span class="badge">{{ meeting.get_status_display }}</span>
     </div>
 
-    {% if meeting.is_virtual %}
+    {% if meeting.is_virtual and meeting.is_joinable %}
     <p><a href="{% url 'board_meetings:join' meeting.pk %}" class="btn btn-primary">Join Video Meeting</a></p>
+    {% elif meeting.is_virtual %}
+    <p style="color:var(--text-muted);font-size:0.85rem;">This meeting's date has passed — video call unavailable.</p>
     {% endif %}
 
     <div style="margin:1rem 0;">

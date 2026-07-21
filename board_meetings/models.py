@@ -89,6 +89,25 @@ class Meeting(TimeStampedModel):
         return self.attendees.filter(id=user.id).exists()
 
     @property
+    def is_joinable(self):
+        """Hard cutoff, independent of the status field: once the
+        meeting's calendar day has passed, joining is refused, full stop
+        — even if someone forgot to mark the session 'closed'. status
+        still blocks joining too (a meeting closed early shouldn't stay
+        joinable just because it's still 'today'), but the date check is
+        the one that can't be worked around by leaving status stale.
+
+        Compared using the project's local timezone (Africa/Harare, see
+        settings.TIME_ZONE), not UTC — a meeting at 23:30 local time
+        shouldn't be treated as 'yesterday' by a naive UTC date compare.
+        """
+        if self.status == "closed":
+            return False
+        today = timezone.localtime(timezone.now()).date()
+        meeting_day = timezone.localtime(self.scheduled_date).date()
+        return meeting_day >= today
+
+    @property
     def room_name(self):
         """Deterministic, unguessable room name derived from the meeting's
         UUID — no separate field needed, and it can't collide across meetings."""

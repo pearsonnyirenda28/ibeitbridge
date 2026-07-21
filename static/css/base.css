@@ -345,6 +345,7 @@ h3 { font-size: 1.1rem; }
     display: block;
     width: 100%;
     text-align: left;
+    text-decoration: none;
     padding: 0.7rem 1rem;
     border-bottom: 1px solid rgba(255,255,255,0.08);
     background: none;

@@ -16,7 +16,7 @@ def meeting_list(request):
     # arguments) so the list can show a quick-join button without a click
     # into the detail page first.
     rows = [
-        {"meeting": m, "can_join": m.is_virtual and m.status != "closed" and m.is_authorized(request.user)}
+        {"meeting": m, "can_join": m.is_virtual and m.is_joinable and m.is_authorized(request.user)}
         for m in meetings
     ]
     return render(request, "board_meetings/list.html", {"rows": rows})
@@ -54,7 +54,8 @@ def meeting_detail(request, pk):
     resolutions = meeting.resolutions.all()
     return render(request, "board_meetings/meeting_detail.html", {
         "meeting": meeting, "agenda_items": agenda_items, "resolutions": resolutions,
-        "can_join": meeting.is_virtual and meeting.is_authorized(request.user),
+        "can_join": meeting.is_virtual and meeting.is_joinable and meeting.is_authorized(request.user),
+        "can_manage": request.user.is_staff or request.user.id == meeting.chairperson_id,
     })
 
 
@@ -97,8 +98,12 @@ def meeting_join(request, pk):
     if not meeting.is_authorized(request.user):
         messages.error(request, "You haven't been invited to this meeting's video call.")
         return redirect("board_meetings:detail", pk=pk)
-    if meeting.status == "closed":
-        messages.error(request, "This meeting has ended — the video call is no longer available.")
+    if not meeting.is_joinable:
+        messages.error(
+            request,
+            "This meeting's date has passed — the video call is no longer available, "
+            "even if it was never explicitly closed.",
+        )
         return redirect("board_meetings:detail", pk=pk)
     return render(request, "board_meetings/meeting_join.html", {"meeting": meeting})
 

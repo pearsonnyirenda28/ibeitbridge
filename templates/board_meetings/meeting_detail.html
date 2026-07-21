@@ -17,38 +17,57 @@
 
     <p>Chairperson: {{ meeting.chairperson|default:"Not assigned" }}</p>
 
-    <p>
-        <a href="{% url 'board_meetings:ics' meeting.pk %}" class="btn">📅 Add to Calendar</a>
-    </p>
+    <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;margin:1rem 0;">
+        {% if meeting.is_virtual and can_join %}
+        <a href="{% url 'board_meetings:join' meeting.pk %}" class="btn btn-primary">▶ Join Video Meeting</a>
+        {% endif %}
 
-    {% if request.user.is_staff or request.user.id == meeting.chairperson_id %}
-    <p><a href="{% url 'board_meetings:run' meeting.pk %}" class="btn btn-primary">Run This Meeting</a></p>
-    {% endif %}
+        {% if meeting.status == "scheduled" and can_manage %}
+        <form method="post" action="{% url 'board_meetings:set_status' meeting.pk 'in_session' %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary">Start Session</button>
+        </form>
+        {% elif meeting.status == "in_session" and can_manage %}
+        <form method="post" action="{% url 'board_meetings:set_status' meeting.pk 'closed' %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn">Close Session</button>
+        </form>
+        {% endif %}
+
+        <div class="notif-bell-wrap" id="actionsDropdownWrap">
+            <button type="button" id="actionsMenuBtn" class="btn" aria-expanded="false">Actions ▾</button>
+            <div id="actionsMenu" class="notif-dropdown" style="width:240px;">
+                <a href="{% url 'board_meetings:ics' meeting.pk %}" class="notif-item">📅 Add to Calendar</a>
+                {% if meeting.is_virtual %}
+                <button type="button" id="copyJoinLinkBtn" class="notif-item">🔗 Copy Join Link</button>
+                {% endif %}
+                {% if can_manage %}
+                <a href="{% url 'board_meetings:run' meeting.pk %}" class="notif-item">🎛 Run This Meeting</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
 
     {% if meeting.is_virtual %}
-        {% if can_join %}
-        <div class="card" style="background:rgba(242,169,0,0.1);border-color:rgba(242,169,0,0.35);">
-            <strong>Video conferencing is enabled for this meeting</strong>
-            <p style="color:var(--text-secondary);font-size:0.88rem;">
-                Joining opens an in-system video/audio call, locked with a room passcode —
-                no external app or account needed.
-            </p>
-            {% if meeting.status == "scheduled" %}
-            <p style="color:var(--text-muted);font-size:0.85rem;">
-                ⏳ Waiting for the chairperson to start the session — you can still join early to test your camera/microphone.
-            </p>
-            {% endif %}
-            <a href="{% url 'board_meetings:join' meeting.pk %}" class="btn btn-primary">Join Video Meeting</a>
-            <button type="button" class="btn" id="copyJoinLinkBtn">🔗 Copy Join Link</button>
-        </div>
-        {% else %}
+        {% if not can_join %}
         <div class="card">
             <strong>Video conferencing is enabled for this meeting</strong>
+            {% if not meeting.is_joinable %}
+            <p style="color:var(--text-secondary);font-size:0.88rem;">
+                This meeting's date has passed, so the video call is no longer available —
+                even if it was never explicitly marked closed.
+            </p>
+            {% else %}
             <p style="color:var(--text-secondary);font-size:0.88rem;">
                 You haven't been added to this meeting's attendee list, so you can't join the call.
                 Contact the chairperson if you believe this is a mistake.
             </p>
+            {% endif %}
         </div>
+        {% elif meeting.status == "scheduled" %}
+        <p style="color:var(--text-muted);font-size:0.85rem;">
+            ⏳ Waiting for the chairperson to start the session — you can still join early to test your camera/microphone.
+        </p>
         {% endif %}
     {% else %}
     <div class="card">
@@ -61,20 +80,6 @@
         </p>
     </div>
     {% endif %}
-
-    <div style="margin-top:1rem;">
-        {% if meeting.status == "scheduled" %}
-        <form method="post" action="{% url 'board_meetings:set_status' meeting.pk 'in_session' %}" style="display:inline;">
-            {% csrf_token %}
-            <button type="submit" class="btn">Start Session</button>
-        </form>
-        {% elif meeting.status == "in_session" %}
-        <form method="post" action="{% url 'board_meetings:set_status' meeting.pk 'closed' %}" style="display:inline;">
-            {% csrf_token %}
-            <button type="submit" class="btn">Close Session</button>
-        </form>
-        {% endif %}
-    </div>
 
     <h3 style="margin-top:1.5rem;">Agenda</h3>
     <table>
@@ -101,17 +106,30 @@
 
 <script>
 (function () {
-    const btn = document.getElementById('copyJoinLinkBtn');
-    if (!btn) return;
-    btn.addEventListener('click', () => {
-        const url = window.location.origin + "{% url 'board_meetings:join' meeting.pk %}";
-        navigator.clipboard.writeText(url).then(() => {
-            btn.textContent = '✓ Copied!';
-            setTimeout(() => { btn.textContent = '🔗 Copy Join Link'; }, 2000);
-        }).catch(() => {
-            alert('Could not copy automatically — link: ' + url);
-        });
+    const menuBtn = document.getElementById('actionsMenuBtn');
+    const menu = document.getElementById('actionsMenu');
+    const wrap = document.getElementById('actionsDropdownWrap');
+    menuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        menu.classList.toggle('open');
+        menuBtn.setAttribute('aria-expanded', menu.classList.contains('open'));
     });
+    document.addEventListener('click', (e) => {
+        if (!wrap.contains(e.target)) menu.classList.remove('open');
+    });
+
+    const copyBtn = document.getElementById('copyJoinLinkBtn');
+    if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+            const url = window.location.origin + "{% url 'board_meetings:join' meeting.pk %}";
+            navigator.clipboard.writeText(url).then(() => {
+                copyBtn.textContent = '✓ Copied!';
+                setTimeout(() => { copyBtn.textContent = '🔗 Copy Join Link'; }, 2000);
+            }).catch(() => {
+                alert('Could not copy automatically — link: ' + url);
+            });
+        });
+    }
 })();
 </script>
 {% endblock %}

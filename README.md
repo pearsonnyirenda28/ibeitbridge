@@ -121,6 +121,30 @@ address is a single setting (`JITSI_DOMAIN` in `.env`) specifically so
 moving to a self-hosted Jitsi instance or Jitsi as a Service (JaaS,
 8x8.vc) later is a one-line change, not a rebuild.
 
+### Join links expire on the meeting's calendar day — hard cutoff
+
+`Meeting.is_joinable` enforces this independent of the `status` field:
+once the meeting's scheduled date has passed (compared in the project's
+local timezone, `Africa/Harare` — not naive UTC, which could be off by a
+day near midnight), joining is refused **even if nobody remembered to
+mark the session "closed."** This is checked consistently in three
+places: the `meeting_join` view itself (the real enforcement — nothing
+bypasses this), the quick-join button on the meetings list, and the
+Join button on the meeting detail page. The messaging also now
+distinguishes "this meeting's date has passed" from "you're not on the
+attendee list," rather than always blaming the latter.
+
+### Actions dropdown (desktop)
+
+The meeting detail page had accumulated five separate buttons over
+several rounds of additions (Add to Calendar, Run This Meeting, Copy
+Join Link, Start/Close Session, Join). Consolidated the secondary ones
+into an **Actions ▾** dropdown, keeping only **Join Video Meeting**
+(when available) as the one prominent, un-hidden primary action —
+consistent with the same reasoning as the sidebar-over-hamburger
+decision: don't hide the *one* thing people actually need to find
+immediately, but it's fine to tuck less-frequent actions behind a click.
+
 ### Full virtual meeting UX
 
 - **Quick-join from the meetings list** — a 🔴 Live badge and one-click
