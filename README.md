@@ -145,6 +145,20 @@ consistent with the same reasoning as the sidebar-over-hamburger
 decision: don't hide the *one* thing people actually need to find
 immediately, but it's fine to tuck less-frequent actions behind a click.
 
+The same visual pattern (reusing the notification dropdown's CSS,
+`.notif-dropdown`/`.notif-item`, for consistency rather than inventing a
+new style) now also replaces the plain "Edit | Delete" text links with
+a **⋮ kebab menu per row** on **Manage Users** and every generic **Admin
+Console** list — cleaner, and scales better as more row actions get
+added later without the row getting visually noisy.
+
+One thing worth knowing if extending this pattern further: tables have
+`overflow: hidden` globally (for the rounded-corner look), which would
+clip a dropdown opening near the bottom of a table. Any table using
+this row-actions dropdown needs `style="overflow:visible;"` on the
+`<table>` tag itself — already applied on both pages above; add it to
+any new one too.
+
 ### Full virtual meeting UX
 
 - **Quick-join from the meetings list** — a 🔴 Live badge and one-click
