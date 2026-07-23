@@ -298,3 +298,14 @@ def how_to_use(request):
     """Step-by-step usage guide covering every module — the practical
     counterpart to about_system's high-level overview."""
     return render(request, "core/how_to_use.html")
+
+
+@login_required
+def predict_text(request):
+    """Polled by the predictive-text JS (see static/js/predictive-text.js)
+    as someone types in a minutes/notes/resolution-clause textarea.
+    Returns remembered phrases starting with whatever's currently being
+    typed, most-used first."""
+    from .services import suggest_completions
+    query = request.GET.get("q", "")
+    return JsonResponse({"suggestions": suggest_completions(query)})

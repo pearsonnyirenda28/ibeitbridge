@@ -23,6 +23,7 @@ from accounts.models import Role
 from documents.models import DocumentCategory
 from workflows.models import WorkflowTemplate, WorkflowStep
 from board_meetings.models import Committee, AgendaItem, Resolution, Vote, Meeting, MeetingAttendance
+from core.models import TextMemory
 
 ADMIN_REGISTRY = {
     "departments": {
@@ -97,5 +98,11 @@ ADMIN_REGISTRY = {
         "label": "Meeting Attendance",
         "list_fields": ["meeting", "user", "present", "checked_in_at"],
         "form_fields": ["meeting", "user", "present", "checked_in_at"],
+    },
+    "text-memory": {
+        "model": TextMemory,
+        "label": "Predictive Text Memory",
+        "list_fields": ["phrase", "frequency", "last_used"],
+        "form_fields": ["phrase", "frequency"],
     },
 }

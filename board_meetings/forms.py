@@ -31,4 +31,6 @@ class ResolutionForm(forms.ModelForm):
         ]
         widgets = {
             "date_proposed": forms.DateInput(attrs={"type": "date"}),
+            "whereas_clauses": forms.Textarea(attrs={"rows": 6, "data-predictive": "true"}),
+            "therefore_clauses": forms.Textarea(attrs={"rows": 6, "data-predictive": "true"}),
         }

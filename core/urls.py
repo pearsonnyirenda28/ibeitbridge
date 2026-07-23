@@ -17,4 +17,5 @@ urlpatterns = [
     path("manifest.json", views.web_manifest, name="web_manifest"),
     path("sw.js", views.service_worker, name="service_worker"),
     path("offline/", views.offline_page, name="offline"),
+    path("predict-text/", views.predict_text, name="predict_text"),
 ]

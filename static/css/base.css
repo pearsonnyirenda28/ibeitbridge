@@ -620,3 +620,27 @@ form ul:not(.errorlist) input[type="checkbox"] { width: auto; }
     line-height: 1;
 }
 .row-actions .notif-dropdown { right: 0; left: auto; }
+
+/* Predictive text suggestion chips (below textareas with data-predictive) */
+.predictive-suggestions {
+    display: none;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+.predictive-chip {
+    background: rgba(242, 169, 0, 0.14);
+    border: 1px solid rgba(242, 169, 0, 0.35);
+    color: var(--gold);
+    border-radius: 999px;
+    padding: 0.3rem 0.75rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+    font-family: inherit;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.predictive-chip:hover { background: rgba(242, 169, 0, 0.25); }

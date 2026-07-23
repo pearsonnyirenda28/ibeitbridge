@@ -49,6 +49,37 @@ name individual apps, Django scans everything at once.
 | **Manage Users** | Superuser-only frontend for creating/editing/deleting accounts, assigning departments & roles |
 | **System Overview** | Superuser-only dashboard of counts across every module |
 
+## Predictive text — "remembers" phrases, suggests completions
+
+As people write resolution WHEREAS/THEREFORE clauses and live meeting
+notes, the system learns commonly-used phrases (`core/services.py::
+learn_from_text`, called after saving those fields) and suggests
+completions as chips below the textarea while typing elsewhere
+(`core/services.py::suggest_completions`, polled via `/predict-text/`).
+
+**Design choices worth knowing:**
+- **Shared system-wide vocabulary, not a per-user profile.** The goal is
+  consistent official phrasing across different minute-takers over time
+  ("WHEREAS the Council has resolved...", "THEREFORE BE IT RESOLVED
+  that..."), not a personal autocomplete history.
+- **Suggestion chips below the textarea, not inline ghost-text.** Precise
+  ghost-text overlay inside a `<textarea>` needs pixel-perfect caret
+  position calculation via a hidden mirror element matching font/padding
+  exactly — fragile across browsers/fonts/zoom levels. Chips are far more
+  robust for the same practical benefit: click a chip (or it's just
+  there to glance at) to complete the current line.
+- **4–8 word sliding-window phrases**, not single words — long enough to
+  be a meaningful, useful completion; short single/double words would
+  just surface "the", "of the" by raw frequency, which isn't useful.
+- Currently wired into: Resolution WHEREAS/THEREFORE clauses
+  (`resolution_form.html`) and live meeting notes (`meeting_run.html`).
+  The dedicated minutes editor (on a separate, not-yet-merged branch)
+  would be a natural addition once merged — same `data-predictive="true"`
+  attribute on that textarea is all it needs.
+- Learned phrases are visible/prunable by superusers via **Admin
+  Console → Predictive Text Memory**, in case something junky gets
+  learned (e.g. from a typo-heavy note) and should be removed.
+
 ## Permissions model
 
 - **Any logged-in user**: browse non-confidential documents (+ their own department's), view workflows/meetings/resolutions, upload documents, start workflows

@@ -84,7 +84,7 @@
     <h3 style="margin-top:1.5rem;">Live Notes</h3>
     <form method="post" action="{% url 'board_meetings:save_notes' meeting.pk %}">
         {% csrf_token %}
-        <textarea name="live_notes" rows="8" placeholder="Capture proceedings as the meeting happens — a starting point for formal minutes.">{{ meeting.live_notes }}</textarea>
+        <textarea name="live_notes" rows="8" data-predictive="true" placeholder="Capture proceedings as the meeting happens — a starting point for formal minutes.">{{ meeting.live_notes }}</textarea>
         <button type="submit" class="btn btn-primary" style="margin-top:0.5rem;">Save Notes</button>
     </form>
 

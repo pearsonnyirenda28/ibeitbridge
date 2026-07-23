@@ -145,6 +145,10 @@ def resolution_create(request):
             resolution.created_by = request.user
             resolution.save()  # number auto-assigned here, see Resolution.save()
 
+            from core.services import learn_from_text
+            learn_from_text(resolution.whereas_clauses)
+            learn_from_text(resolution.therefore_clauses)
+
             from notifications.services import notify
             recipients = set()
             if resolution.committee and resolution.committee.chairperson:
@@ -265,6 +269,10 @@ def meeting_save_notes(request, pk):
     if request.method == "POST":
         meeting.live_notes = request.POST.get("live_notes", "")
         meeting.save(update_fields=["live_notes"])
+
+        from core.services import learn_from_text
+        learn_from_text(meeting.live_notes)
+
         messages.success(request, "Notes saved.")
     return redirect("board_meetings:run", pk=pk)
 

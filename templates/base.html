@@ -285,5 +285,83 @@
         })();
     </script>
     {% endif %}
+
+    <script>
+        // Predictive text — attaches to any textarea with
+        // data-predictive="true" (resolution WHEREAS/THEREFORE clauses,
+        // live meeting notes). Suggests remembered phrases as chips
+        // below the textarea rather than an inline ghost-text overlay —
+        // more robust than pixel-precise caret positioning inside a
+        // <textarea>, which browsers don't make easy to do reliably.
+        (function () {
+            function attachPredictiveText(textarea) {
+                let debounceTimer;
+                const box = document.createElement('div');
+                box.className = 'predictive-suggestions';
+                textarea.insertAdjacentElement('afterend', box);
+
+                function currentLinePrefix() {
+                    const value = textarea.value;
+                    const cursor = textarea.selectionStart;
+                    const lastNewline = value.lastIndexOf('\n', cursor - 1);
+                    return value.slice(lastNewline + 1, cursor);
+                }
+
+                function clearSuggestions() {
+                    box.innerHTML = '';
+                    box.style.display = 'none';
+                }
+
+                function applySuggestion(suggestion) {
+                    const value = textarea.value;
+                    const cursor = textarea.selectionStart;
+                    const lastNewline = value.lastIndexOf('\n', cursor - 1);
+                    const before = value.slice(0, lastNewline + 1);
+                    const after = value.slice(cursor);
+                    textarea.value = before + suggestion + after;
+                    const newCursor = (before + suggestion).length;
+                    textarea.setSelectionRange(newCursor, newCursor);
+                    textarea.focus();
+                    clearSuggestions();
+                }
+
+                function renderSuggestions(suggestions) {
+                    if (!suggestions.length) { clearSuggestions(); return; }
+                    box.innerHTML = '';
+                    suggestions.forEach((s) => {
+                        const chip = document.createElement('button');
+                        chip.type = 'button';
+                        chip.className = 'predictive-chip';
+                        chip.textContent = s;
+                        chip.addEventListener('mousedown', (e) => {
+                            e.preventDefault(); // keep textarea focus so cursor position survives
+                            applySuggestion(s);
+                        });
+                        box.appendChild(chip);
+                    });
+                    box.style.display = 'flex';
+                }
+
+                textarea.addEventListener('input', () => {
+                    clearTimeout(debounceTimer);
+                    debounceTimer = setTimeout(() => {
+                        const prefix = currentLinePrefix();
+                        if (prefix.trim().length < 3) { clearSuggestions(); return; }
+                        fetch('/predict-text/?q=' + encodeURIComponent(prefix))
+                            .then((r) => r.json())
+                            .then((data) => renderSuggestions(data.suggestions || []))
+                            .catch(() => {});
+                    }, 250);
+                });
+
+                textarea.addEventListener('blur', () => {
+                    // Small delay so a chip's mousedown still fires before we hide it
+                    setTimeout(clearSuggestions, 150);
+                });
+            }
+
+            document.querySelectorAll('textarea[data-predictive="true"]').forEach(attachPredictiveText);
+        })();
+    </script>
 </body>
 </html>
