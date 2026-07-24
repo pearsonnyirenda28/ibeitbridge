@@ -258,33 +258,27 @@ any new one too.
 | Object-level permissions | Confidential documents are department-scoped, not per-object (django-guardian is in requirements, not yet integrated). |
 | Audit trail | django-simple-history is in requirements but not yet added to models — add `HistoricalRecords()` to Resolution/Document/WorkflowInstance for a full change log. |
 
-## Navigation — persistent left sidebar
+## Navigation — "Menu ▾" dropdown next to the logo
 
-Switched from a horizontal top nav to a **persistent left sidebar**
-(desktop/tablet ≥900px) that collapses to an off-canvas drawer, toggled
-by a hamburger button, below that width.
+**History worth knowing, since this went through two iterations:**
+first a horizontal top nav (got crowded — 6 items + notifications + 3
+superuser-only links + logout, all in one row), then a persistent left
+sidebar (fixed the crowding, but with only ~6 links it left a lot of
+visually empty vertical space below the nav on most screens, which read
+as unfinished rather than clean). Settled on: a single **"Menu ▾"**
+dropdown button right next to the logo, containing all primary nav
+links, with superuser-only links grouped under an "Administration"
+label inside the same dropdown.
 
-**Why not a hamburger menu on desktop too** (a reasonable-sounding idea
-that's actually a well-documented UX anti-pattern): hiding navigation
-behind a menu icon makes sense on mobile because there's no room to show
-it inline — a forced tradeoff. On a wide screen, the opposite is true:
-there's abundant space, so hiding nav there wastes it and measurably
-hurts feature discoverability (people don't go looking for things they
-don't know exist). A persistent sidebar gets the "clean, uncluttered"
-feeling without that cost, and — the more important reason for a system
-with this many modules — it **scales indefinitely** as more sections get
-added, unlike a horizontal bar that just runs out of room (which is
-exactly what was starting to happen: 6 nav items + notifications + 3
-superuser-only links + logout, all crammed into one row).
+This keeps the "don't clutter the header with many separate links"
+benefit of the sidebar approach, without the empty-space problem — and
+it's genuinely simpler: no separate off-canvas/hamburger handling needed
+for mobile, since the dropdown open/close interaction (reusing the same
+CSS/JS as the notification bell) already works at any screen width.
 
-- Active-page highlighting in the sidebar (based on the current URL)
-- Superuser-only links (Manage Users, Admin Console, System Overview)
-  grouped under an "Administration" section label, visually separated
-  from regular navigation
-- Below 900px: sidebar becomes an off-canvas drawer, opened via
-  hamburger, closable by tapping the scrim overlay or a nav link
-- Guest pages (login, landing) keep the simpler original top-bar-with-
-  brand layout, since there's no sidebar to show before logging in
+- Active-page highlighting inside the dropdown (based on the current URL)
+- Guest pages (login, landing) keep the simpler brand-only header, no
+  menu to show before logging in
 
 ## Mobile-friendly
 
