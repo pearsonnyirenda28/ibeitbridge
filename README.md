@@ -80,6 +80,27 @@ completions as chips below the textarea while typing elsewhere
   Console → Predictive Text Memory**, in case something junky gets
   learned (e.g. from a typo-heavy note) and should be removed.
 
+## Session timeout
+
+Auto-logout after 30 minutes of real inactivity by default
+(`SESSION_TIMEOUT_SECONDS` in `.env`). Two layers, working together:
+
+1. **Server-side backstop** — `SESSION_COOKIE_AGE` + `SESSION_SAVE_EVERY_REQUEST=True`
+   in `settings.py`. Still works with JavaScript disabled, just less precise.
+2. **Client-side real inactivity detection** (`templates/base.html`) — tracks
+   actual mouse/keyboard/touch/scroll events, not just "did any HTTP request
+   happen." This distinction matters specifically because the notification
+   bell polls the server every 20 seconds in the background — if session
+   refresh were tied to any request, a forgotten-but-open tab would never
+   time out. The client-side timer is what actually enforces "logged out
+   after N minutes of no one touching the keyboard."
+
+A warning modal appears 60 seconds before logout with a live countdown and
+a **"Stay Signed In"** button. Letting it expire (or clicking **"Log Out
+Now"**) logs out immediately and redirects to `/accounts/login/?expired=1`,
+which shows a clear "you were signed out for inactivity" message rather
+than a bare login form.
+
 ## Permissions model
 
 - **Any logged-in user**: browse non-confidential documents (+ their own department's), view workflows/meetings/resolutions, upload documents, start workflows

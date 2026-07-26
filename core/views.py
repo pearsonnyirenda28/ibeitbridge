@@ -301,6 +301,7 @@ def how_to_use(request):
 
 
 @login_required
+@login_required
 def predict_text(request):
     """Polled by the predictive-text JS (see static/js/predictive-text.js)
     as someone types in a minutes/notes/resolution-clause textarea.
@@ -309,3 +310,13 @@ def predict_text(request):
     from .services import suggest_completions
     query = request.GET.get("q", "")
     return JsonResponse({"suggestions": suggest_completions(query)})
+
+
+@login_required
+def session_ping(request):
+    """Called only when the user explicitly clicks 'Stay logged in' on
+    the inactivity warning modal — refreshes the server-side session
+    (SESSION_SAVE_EVERY_REQUEST=True means just hitting this view does
+    it). Deliberately NOT called by any background polling, or it would
+    defeat the point of an inactivity timeout."""
+    return JsonResponse({"ok": True})

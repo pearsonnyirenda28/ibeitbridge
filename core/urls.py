@@ -18,4 +18,5 @@ urlpatterns = [
     path("sw.js", views.service_worker, name="service_worker"),
     path("offline/", views.offline_page, name="offline"),
     path("predict-text/", views.predict_text, name="predict_text"),
+    path("session-ping/", views.session_ping, name="session_ping"),
 ]
