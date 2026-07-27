@@ -25,7 +25,7 @@ class MinutesForm(forms.ModelForm):
         model = Meeting
         fields = ["minutes_text", "minutes_finalized"]
         widgets = {
-            "minutes_text": forms.Textarea(attrs={"rows": 20}),
+            "minutes_text": forms.Textarea(attrs={"rows": 20, "data-predictive": "true"}),
         }
 
 

@@ -71,11 +71,9 @@ completions as chips below the textarea while typing elsewhere
 - **4–8 word sliding-window phrases**, not single words — long enough to
   be a meaningful, useful completion; short single/double words would
   just surface "the", "of the" by raw frequency, which isn't useful.
-- Currently wired into: Resolution WHEREAS/THEREFORE clauses
-  (`resolution_form.html`) and live meeting notes (`meeting_run.html`).
-  The dedicated minutes editor (on a separate, not-yet-merged branch)
-  would be a natural addition once merged — same `data-predictive="true"`
-  attribute on that textarea is all it needs.
+- Wired into: Resolution WHEREAS/THEREFORE clauses (`resolution_form.html`),
+  live meeting notes (`meeting_run.html`), and the formal minutes editor
+  (`minutes_edit.html`) — all three free-text fields in the system.
 - Learned phrases are visible/prunable by superusers via **Admin
   Console → Predictive Text Memory**, in case something junky gets
   learned (e.g. from a typo-heavy note) and should be removed.

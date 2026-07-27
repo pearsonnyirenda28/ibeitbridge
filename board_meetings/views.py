@@ -332,6 +332,10 @@ def meeting_minutes_edit(request, pk):
         form = MinutesForm(request.POST, instance=meeting)
         if form.is_valid():
             form.save()
+
+            from core.services import learn_from_text
+            learn_from_text(meeting.minutes_text)
+
             messages.success(request, "Minutes saved.")
             return redirect("board_meetings:minutes_edit", pk=pk)
     else:
