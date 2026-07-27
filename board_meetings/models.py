@@ -60,6 +60,24 @@ class Meeting(TimeStampedModel):
     live_notes = models.TextField(
         blank=True, help_text="Running notes taken during the session — a starting point for formal minutes"
     )
+    co_chairs = models.ManyToManyField(
+        "accounts.User", blank=True, related_name="meetings_co_chaired",
+        help_text="Vice Chair / Co-Host — shares chairperson-level controls "
+                   "(running the meeting, recording, editing minutes) without being the primary chair.",
+    )
+    minute_taker = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="meetings_recording_minutes_for",
+        help_text="Person responsible for writing up the formal minutes — assigned by the chair/staff.",
+    )
+    minutes_text = models.TextField(
+        blank=True,
+        help_text="The formal minutes record, distinct from the rough live_notes scratchpad — "
+                   "this is what gets exported to the password-protected .docx.",
+    )
+    minutes_finalized = models.BooleanField(
+        default=False, help_text="Once ticked, the minutes are considered final and ready for export/distribution"
+    )
 
     class Meta:
         ordering = ["-scheduled_date"]
@@ -87,6 +105,23 @@ class Meeting(TimeStampedModel):
         if not self.attendees.exists():
             return True
         return self.attendees.filter(id=user.id).exists()
+
+    def has_chair_privileges(self, user):
+        """Chairperson, any designated co-chair/vice-chair, or staff —
+        used for recording controls, running the meeting, and editing
+        minutes structure (as opposed to just being the assigned
+        minute_taker, who can write but shouldn't need full chair powers)."""
+        if not user.is_authenticated:
+            return False
+        if user.is_staff or user.id == self.chairperson_id:
+            return True
+        return self.co_chairs.filter(id=user.id).exists()
+
+    def can_edit_minutes(self, user):
+        """Chair-level people, or specifically the assigned minute-taker."""
+        if self.has_chair_privileges(user):
+            return True
+        return user.is_authenticated and user.id == self.minute_taker_id
 
     @property
     def is_joinable(self):

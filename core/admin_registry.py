@@ -90,7 +90,8 @@ ADMIN_REGISTRY = {
         "list_fields": ["title", "meeting_type", "scheduled_date", "status", "is_virtual"],
         "form_fields": [
             "title", "meeting_type", "committee", "scheduled_date", "venue",
-            "chairperson", "status", "minutes_document", "is_virtual", "attendees",
+            "chairperson", "co_chairs", "minute_taker", "status", "minutes_document",
+            "is_virtual", "attendees", "minutes_finalized",
         ],
     },
     "meeting-attendance": {

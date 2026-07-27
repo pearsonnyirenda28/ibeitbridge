@@ -4,7 +4,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.contrib.auth import get_user_model
 from .models import Meeting, Resolution, AgendaItem, MeetingAttendance
-from .forms import MeetingForm, ResolutionForm
+from .forms import MeetingForm, ResolutionForm, MinutesForm, MinutesExportForm
 
 User = get_user_model()
 
@@ -56,6 +56,7 @@ def meeting_detail(request, pk):
         "meeting": meeting, "agenda_items": agenda_items, "resolutions": resolutions,
         "can_join": meeting.is_virtual and meeting.is_joinable and meeting.is_authorized(request.user),
         "can_manage": request.user.is_staff or request.user.id == meeting.chairperson_id,
+        "can_edit_minutes": meeting.can_edit_minutes(request.user),
     })
 
 
@@ -67,7 +68,7 @@ def meeting_set_status(request, pk, status):
     if status not in dict(Meeting.STATUS):
         return redirect("board_meetings:detail", pk=pk)
     if request.method == "POST":
-        allowed = request.user.is_staff or meeting.chairperson_id == request.user.id
+        allowed = meeting.has_chair_privileges(request.user)
         if not allowed:
             messages.error(request, "Only the chairperson or an admin can change the meeting status.")
         else:
@@ -105,7 +106,10 @@ def meeting_join(request, pk):
             "even if it was never explicitly closed.",
         )
         return redirect("board_meetings:detail", pk=pk)
-    return render(request, "board_meetings/meeting_join.html", {"meeting": meeting})
+    return render(request, "board_meetings/meeting_join.html", {
+        "meeting": meeting,
+        "can_record": meeting.has_chair_privileges(request.user),
+    })
 
 
 @login_required
@@ -177,9 +181,9 @@ def resolution_detail(request, pk):
 
 
 def _can_run(user, meeting):
-    """Only the chairperson or staff can actively control a meeting in
-    progress — attendance, agenda progression, live notes."""
-    return user.is_staff or user.id == meeting.chairperson_id
+    """Chairperson, co-chairs/vice-chair, or staff can actively control a
+    meeting in progress — attendance, agenda progression, live notes."""
+    return meeting.has_chair_privileges(user)
 
 
 def _attendance_roster(meeting):
@@ -315,3 +319,61 @@ def meeting_ics(request, pk):
     response = HttpResponse(ics, content_type="text/calendar")
     response["Content-Disposition"] = f'attachment; filename="{meeting.title[:40]}.ics"'
     return response
+
+
+@login_required
+def meeting_minutes_edit(request, pk):
+    meeting = get_object_or_404(Meeting, pk=pk)
+    if not meeting.can_edit_minutes(request.user):
+        messages.error(request, "Only the chairperson, co-chairs, or the assigned minute-taker can edit minutes.")
+        return redirect("board_meetings:detail", pk=pk)
+
+    if request.method == "POST":
+        form = MinutesForm(request.POST, instance=meeting)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Minutes saved.")
+            return redirect("board_meetings:minutes_edit", pk=pk)
+    else:
+        form = MinutesForm(instance=meeting)
+
+    # Pre-fill helper text the first time, drawing from live_notes and the
+    # agenda, so the minute-taker isn't starting from a totally blank box.
+    if not meeting.minutes_text and meeting.live_notes:
+        form.initial["minutes_text"] = meeting.live_notes
+
+    return render(request, "board_meetings/minutes_edit.html", {"form": form, "meeting": meeting})
+
+
+@login_required
+def meeting_minutes_export(request, pk):
+    """Prompts for a password, then generates the minutes as a .docx
+    wrapped in an AES-256 encrypted zip (see board_meetings/exports.py
+    for why a zip wrapper rather than native Office encryption)."""
+    meeting = get_object_or_404(Meeting, pk=pk)
+    if not meeting.can_edit_minutes(request.user):
+        messages.error(request, "Only the chairperson, co-chairs, or the assigned minute-taker can export minutes.")
+        return redirect("board_meetings:detail", pk=pk)
+
+    if request.method == "POST":
+        form = MinutesExportForm(request.POST)
+        if form.is_valid():
+            try:
+                from .exports import build_encrypted_minutes_zip
+                zip_bytes = build_encrypted_minutes_zip(meeting, form.cleaned_data["password"])
+            except ImportError:
+                messages.error(
+                    request,
+                    "Encrypted export requires 'pyzipper' — run: pip install pyzipper",
+                )
+                return redirect("board_meetings:minutes_edit", pk=pk)
+
+            from django.http import HttpResponse
+            response = HttpResponse(zip_bytes, content_type="application/zip")
+            filename = f"{meeting.title[:40].strip()} - Minutes (encrypted).zip"
+            response["Content-Disposition"] = f'attachment; filename="{filename}"'
+            return response
+    else:
+        form = MinutesExportForm()
+
+    return render(request, "board_meetings/minutes_export.html", {"form": form, "meeting": meeting})
