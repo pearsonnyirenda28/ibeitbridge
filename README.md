@@ -460,6 +460,31 @@ Icons are pre-generated from the crest at `static/img/icon-*.png` — if
 you replace the logo, regenerate these (see the icon generation snippet
 in project history, or just create new 192/512/512-maskable/180 PNGs).
 
+## Visual theme — light glassmorphism
+
+Switched from the original dark green/gold glass theme to a **light**
+glassmorphism system: white/translucent panels floating over a soft,
+lightly-tinted backdrop (`#f5f7f6` base), deep forest green
+(`#1F4924`, `BRAND_PRIMARY_COLOR`) as the primary accent instead of the
+previous darker green, with gold (`#F2A900`, unchanged) as the secondary
+accent.
+
+**Why the ambient background blobs stayed** (just re-tuned light instead
+of dark): `backdrop-filter: blur()` needs something with texture/color
+variation behind it to actually blur — a flat single-color background
+gives the blur nothing to do, so the glass panels would just look like
+plain translucent boxes. The soft blurred color shapes in `.bg-scene`
+exist specifically so the glassmorphism effect has something to blur.
+
+**A real bug this surfaced and fixed**: several pale/pastel colors
+(`#FFD9CB`, `#FF9C7A`, `#FFB6A0`) had been used as text colors
+specifically because they were readable against the old *dark*
+backgrounds — pale pink-orange text on a light background has almost no
+contrast and would have been nearly invisible. Replaced all of these
+with `var(--danger-deep)`, a properly dark red suited to light
+backgrounds. Also swept every template for any other hardcoded hex
+colors — none remained after the fix.
+
 ## Rebranding
 
 Everything brand-related lives in `ibeitbridge/settings.py`:
@@ -467,3 +492,11 @@ Everything brand-related lives in `ibeitbridge/settings.py`:
 `BRAND_ACCENT_COLOR` — propagated everywhere via
 `core/context_processors.py`. Swap `static/img/logo.png` for a different
 crest and it updates in the topbar, login page, and landing page.
+
+**If you change `BRAND_PRIMARY_COLOR`**, also regenerate the PWA icons
+(`static/img/icon-*.png`) — they're pre-rendered with the brand color as
+a solid background fill, not generated dynamically, so they'll go stale
+otherwise. Quick regen: reuse the PIL snippet in project history (search
+for "Regenerate PWA icons"), or generate fresh ones with any tool at
+192×192, 512×512, a 512×512 maskable variant (60% content, more padding
+for Android's adaptive icon safe zone), and 180×180 for Apple.

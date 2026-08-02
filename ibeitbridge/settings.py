@@ -17,7 +17,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 BRAND_NAME = "iBeitbridge — Municipal Smart Integrated Document Management System"
 BRAND_SHORT_NAME = "iBeitbridge"
 BRAND_COUNCIL = "Beitbridge Municipality"
-BRAND_PRIMARY_COLOR = "#0B5D3B"   # deep green
+BRAND_PRIMARY_COLOR = "#1F4924"   # deep forest green
 BRAND_ACCENT_COLOR = "#F2A900"    # gold/amber
 
 # ---------------------------------------------------------------------------

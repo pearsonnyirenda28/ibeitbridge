@@ -12,7 +12,7 @@
             </p>
         </div>
         <span class="badge">{{ meeting.get_status_display }}</span>
-        {% if meeting.status == "in_session" %}<span class="badge" style="background:rgba(232,93,58,0.25);border-color:var(--danger);color:#FFD9CB;">🔴 Live</span>{% endif %}
+        {% if meeting.status == "in_session" %}<span class="badge" style="background:rgba(232,93,58,0.16);border-color:var(--danger);color:var(--danger-deep);">🔴 Live</span>{% endif %}
     </div>
 
     <p>Chairperson: {{ meeting.chairperson|default:"Not assigned" }}</p>

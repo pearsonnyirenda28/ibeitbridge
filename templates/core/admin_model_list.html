@@ -21,7 +21,7 @@
                 <button type="button" class="btn row-actions-btn" aria-expanded="false">⋮</button>
                 <div class="notif-dropdown" style="width:160px;">
                     <a href="{% url 'core:admin_model_edit' slug row.pk %}" class="notif-item">✏️ Edit</a>
-                    <a href="{% url 'core:admin_model_delete' slug row.pk %}" class="notif-item" style="color:#FF9C7A;">🗑 Delete</a>
+                    <a href="{% url 'core:admin_model_delete' slug row.pk %}" class="notif-item" style="color:var(--danger-deep);">🗑 Delete</a>
                 </div>
             </div>
         </td>

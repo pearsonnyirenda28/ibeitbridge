@@ -14,7 +14,7 @@
     <td>{{ row.meeting.chairperson|default:"—" }}</td>
     <td>
         <span class="badge">{{ row.meeting.get_status_display }}</span>
-        {% if row.meeting.status == "in_session" %}<span class="badge" style="background:rgba(232,93,58,0.25);border-color:var(--danger);color:#FFD9CB;">🔴 Live</span>{% endif %}
+        {% if row.meeting.status == "in_session" %}<span class="badge" style="background:rgba(232,93,58,0.16);border-color:var(--danger);color:var(--danger-deep);">🔴 Live</span>{% endif %}
     </td>
     <td>{% if row.meeting.is_virtual %}<span class="badge">Virtual</span>{% else %}—{% endif %}</td>
     <td>

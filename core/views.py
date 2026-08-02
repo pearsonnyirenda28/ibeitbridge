@@ -200,7 +200,7 @@ def web_manifest(request):
         "scope": "/",
         "display": "standalone",
         "orientation": "portrait-primary",
-        "background_color": "#0B2A1F",
+        "background_color": "#f5f7f6",
         "theme_color": settings.BRAND_PRIMARY_COLOR,
         "icons": [
             {"src": "/static/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},

@@ -25,7 +25,7 @@
             <div class="notif-dropdown" style="width:160px;">
                 <a href="{% url 'accounts:user_edit' u.pk %}" class="notif-item">✏️ Edit</a>
                 {% if u != request.user %}
-                <a href="{% url 'accounts:user_delete' u.pk %}" class="notif-item" style="color:#FF9C7A;">🗑 Delete</a>
+                <a href="{% url 'accounts:user_delete' u.pk %}" class="notif-item" style="color:var(--danger-deep);">🗑 Delete</a>
                 {% endif %}
             </div>
         </div>
