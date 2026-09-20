@@ -1,6 +1,20 @@
 from django import forms
-from django.contrib.auth.forms import UserCreationForm, UserChangeForm
+from django.conf import settings
+from django.contrib.auth.forms import UserCreationForm, UserChangeForm, AuthenticationForm
 from .models import User, Role
+
+
+class DatabaseAuthenticationForm(AuthenticationForm):
+    """Adds a database choice to the standard login form."""
+
+    database = forms.ChoiceField(
+        choices=lambda: settings.DATABASE_CHOICES,
+        initial="default",
+        label="Database",
+        help_text="Most people should leave this on Production.",
+    )
+
+    field_order = ["database", "username", "password"]
 
 
 class AdminUserCreateForm(UserCreationForm):

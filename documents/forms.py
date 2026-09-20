@@ -1,3 +1,4 @@
+import hashlib
 from django import forms
 from .models import Document, DocumentCategory
 
@@ -21,3 +22,23 @@ class DocumentUploadForm(forms.ModelForm):
             if not user.is_department_head:
                 self.fields["is_confidential"].disabled = True
                 self.fields["is_confidential"].initial = False
+
+    def clean_file(self):
+        file = self.cleaned_data["file"]
+
+        hasher = hashlib.sha256()
+        for chunk in file.chunks():
+            hasher.update(chunk)
+        content_hash = hasher.hexdigest()
+        file.seek(0)  # reset so Django can still save the file normally
+
+        existing = Document.objects.filter(content_hash=content_hash).first()
+        if existing:
+            raise forms.ValidationError(
+                f"This exact file has already been uploaded as '{existing.title}' "
+                f"on {existing.created_at:%Y-%m-%d}. Duplicate uploads aren't allowed — "
+                "open the existing document instead, or upload a different file."
+            )
+
+        self.cleaned_data["content_hash"] = content_hash
+        return file

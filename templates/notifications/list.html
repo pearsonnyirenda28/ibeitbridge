@@ -1,11 +1,33 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Notifications</h1>
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+    <h1>Notifications</h1>
+    {% if notifications %}
+    <form method="post" action="{% url 'notifications:mark_all_read' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn">Mark all as read</button>
+    </form>
+    {% endif %}
+</div>
+
 {% for n in notifications %}
-<div class="card">
-    <strong>{{ n.title }}</strong> <span class="badge">{{ n.get_category_display }}</span>
+<div class="card" {% if not n.is_read %}style="border-color:rgba(242,169,0,0.5);"{% endif %}>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.75rem;">
+        <div>
+            <strong>{{ n.title }}</strong> <span class="badge">{{ n.get_category_display }}</span>
+            {% if not n.is_read %}<span class="badge" style="margin-left:0.3rem;">New</span>{% endif %}
+        </div>
+    </div>
     <p>{{ n.message }}</p>
-    <small>{{ n.created_at }}</small>
+    <small>{{ n.created_at|date:"Y-m-d H:i" }}</small>
+    <form method="post" action="{% url 'notifications:mark_read' n.pk %}" style="margin-top:0.5rem;">
+        {% csrf_token %}
+        {% if n.link %}
+        <button type="submit" class="btn btn-primary">{% if n.is_read %}Open{% else %}View & mark as read{% endif %}</button>
+        {% elif not n.is_read %}
+        <button type="submit" class="btn">Mark as read</button>
+        {% endif %}
+    </form>
 </div>
 {% empty %}<p>No notifications.</p>{% endfor %}
 {% endblock %}

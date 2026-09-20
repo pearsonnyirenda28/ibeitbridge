@@ -7,7 +7,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="icon" type="image/png" href="/static/img/logo.png">
+    <link rel="icon" type="image/png" href="/static/img/icon-192.png">
+    <link rel="apple-touch-icon" href="/static/img/icon-apple-180.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="{{ BRAND_PRIMARY_COLOR }}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="{{ BRAND_SHORT_NAME }}">
     <link rel="stylesheet" href="/static/css/base.css">
     <style>
         :root {
@@ -23,7 +30,9 @@
         <div class="blob blob-2"></div>
     </div>
 
+    {% if user.is_authenticated %}
     <header class="topbar">
+        <!-- Brand -->
         <div class="brand">
             <img src="/static/img/logo.png" alt="{{ BRAND_COUNCIL }} crest" class="brand-logo">
             <div class="brand-text">
@@ -31,27 +40,104 @@
                 <span class="brand-council">{{ BRAND_COUNCIL }}</span>
             </div>
         </div>
-        {% if user.is_authenticated %}
-        <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">
-            <span></span><span></span><span></span>
-        </button>
-        <nav class="topnav" id="topNav">
-            <a href="{% url 'core:dashboard' %}">Dashboard</a>
-            <a href="{% url 'documents:list' %}">Documents</a>
-            <a href="{% url 'workflows:list' %}">Workflows</a>
-            <a href="{% url 'board_meetings:list' %}">Board Meetings</a>
-            <a href="{% url 'notifications:list' %}">Notifications</a>
-            {% if user.is_superuser %}
-            <a href="{% url 'accounts:user_list' %}">Manage Users</a>
-            <a href="{% url 'core:system_overview' %}">System Overview</a>
-            {% endif %}
+
+        {% if not CURRENT_DB_IS_DEFAULT %}
+        <span class="badge db-indicator" title="You're logged into a non-production database">🗄️ {{ CURRENT_DB_LABEL }}</span>
+        {% endif %}
+
+        <!-- Hamburger Menu -->
+        <div class="nav-menu-wrap" id="navMenuWrap">
+            <button id="navMenuBtn"
+                    class="hamburger-btn"
+                    aria-haspopup="true"
+                    aria-controls="navMenu"
+                    aria-expanded="false"
+                    aria-label="Toggle navigation">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22">
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
+            <div id="navMenu" class="nav-dropdown" role="menu">
+                <a href="{% url 'core:dashboard' %}" role="menuitem" class="nav-item {% if request.path == '/dashboard/' %}active{% endif %}">🏠 Dashboard</a>
+                <a href="{% url 'documents:list' %}" role="menuitem" class="nav-item {% if '/documents/' in request.path %}active{% endif %}">📄 Documents</a>
+                <a href="{% url 'workflows:list' %}" role="menuitem" class="nav-item {% if '/workflows/' in request.path %}active{% endif %}">🔀 Workflows</a>
+                <a href="{% url 'board_meetings:list' %}" role="menuitem" class="nav-item {% if '/board-meetings/' in request.path and 'resolutions' not in request.path %}active{% endif %}">🏛️ Board Meetings</a>
+                <a href="{% url 'board_meetings:resolution_list' %}" role="menuitem" class="nav-item {% if 'resolutions' in request.path %}active{% endif %}">📜 Resolutions</a>
+                <a href="{% url 'notifications:list' %}" role="menuitem" class="nav-item {% if '/notifications/' in request.path %}active{% endif %}">
+                    🔔 Notifications
+                    {% if UNREAD_NOTIFICATIONS %}<span class="badge">{{ UNREAD_NOTIFICATIONS }}</span>{% endif %}
+                </a>
+                {% if user.is_superuser %}
+                <div role="separator" class="dropdown-section-label">Administration</div>
+                <a href="{% url 'accounts:user_list' %}" role="menuitem" class="nav-item {% if '/accounts/users/' in request.path %}active{% endif %}">👥 Manage Users</a>
+                <a href="{% url 'core:admin_console' %}" role="menuitem" class="nav-item {% if '/admin-console/' in request.path %}active{% endif %}">⚙️ Admin Console</a>
+                <a href="{% url 'core:system_overview' %}" role="menuitem" class="nav-item {% if '/system-overview/' in request.path %}active{% endif %}">📊 System Overview</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Spacer -->
+        <div class="spacer"></div>
+
+        <!-- Notification Bell -->
+        <div class="notif-bell-wrap">
+            <button id="notifBell" class="notif-bell" aria-label="Notifications" aria-expanded="false">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                </svg>
+                <span id="notifBadge" class="notif-badge" {% if not UNREAD_NOTIFICATIONS %}style="display:none;"{% endif %}>{{ UNREAD_NOTIFICATIONS }}</span>
+            </button>
+            <div id="notifDropdown" class="notif-dropdown">
+                <div class="notif-dropdown-header">
+                    <strong>Notifications</strong>
+                    <button id="notifEnableBtn" class="btn" style="display:none;font-size:0.7rem;padding:0.25rem 0.6rem;">Enable alerts</button>
+                </div>
+                <div id="notifDropdownList" class="notif-dropdown-list">
+                    <p style="padding:1rem;color:var(--text-muted);font-size:0.8rem;text-align:center;">Loading…</p>
+                </div>
+                <a href="{% url 'notifications:list' %}" class="notif-dropdown-footer">See all notifications</a>
+            </div>
+        </div>
+
+        <!-- User info -->
+        <div class="user-info">
+            <span class="username">{{ user.get_full_name|default:user.username }}</span>
             <form method="post" action="{% url 'accounts:logout' %}" class="logout-form">
                 {% csrf_token %}
-                <button type="submit" class="logout-link">Logout ({{ user.username }})</button>
+                <button type="submit" class="logout-link">Log out</button>
             </form>
-        </nav>
-        {% endif %}
+        </div>
     </header>
+    {% else %}
+    <header class="topbar topbar-guest">
+        <div class="brand">
+            <img src="/static/img/logo.png" alt="{{ BRAND_COUNCIL }} crest" class="brand-logo">
+            <div class="brand-text">
+                <span class="brand-name">{{ BRAND_SHORT_NAME }}</span>
+                <span class="brand-council">{{ BRAND_COUNCIL }}</span>
+            </div>
+        </div>
+    </header>
+    {% endif %}
+
+    {% if user.is_authenticated %}
+    <div id="sessionTimeoutModal" class="session-modal-overlay" style="display:none;">
+        <div class="session-modal">
+            <h2>Still there?</h2>
+            <p style="color:var(--text-secondary);">
+                You've been inactive for a while. For security, you'll be logged out
+                automatically in <strong id="sessionCountdown">60</strong> seconds.
+            </p>
+            <div style="display:flex;gap:0.75rem;margin-top:1rem;">
+                <button type="button" id="staySignedInBtn" class="btn btn-primary">Stay Signed In</button>
+                <button type="button" id="logoutNowBtn" class="btn">Log Out Now</button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <main class="content">
         {% if messages %}
@@ -66,16 +152,310 @@
         &copy; {% now "Y" %} {{ BRAND_COUNCIL }} — {{ BRAND_NAME }}
     </footer>
 
+    <!-- ========== JAVASCRIPT ========== -->
+
+    {% if user.is_authenticated %}
     <script>
-        const navToggle = document.getElementById('navToggle');
-        const topNav = document.getElementById('topNav');
-        if (navToggle) {
-            navToggle.addEventListener('click', () => {
-                const isOpen = topNav.classList.toggle('open');
-                navToggle.classList.toggle('open', isOpen);
-                navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        (function () {
+            const menuBtn = document.getElementById('navMenuBtn');
+            const menu = document.getElementById('navMenu');
+            const wrap = document.getElementById('navMenuWrap');
+            if (!menuBtn || !menu) return;
+
+            function openMenu() {
+                menu.classList.add('open');
+                menuBtn.setAttribute('aria-expanded', 'true');
+                const firstItem = menu.querySelector('.nav-item');
+                if (firstItem) setTimeout(() => firstItem.focus(), 20);
+            }
+
+            function closeMenu() {
+                menu.classList.remove('open');
+                menuBtn.setAttribute('aria-expanded', 'false');
+            }
+
+            menuBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (menu.classList.contains('open')) closeMenu();
+                else openMenu();
+            });
+
+            document.addEventListener('click', function (e) {
+                if (!wrap.contains(e.target)) closeMenu();
+            });
+
+            menuBtn.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') { e.preventDefault(); closeMenu(); }
+            });
+            menu.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') { e.preventDefault(); closeMenu(); menuBtn.focus(); }
+            });
+
+            menu.querySelectorAll('.nav-item').forEach(function (item) {
+                item.addEventListener('click', function () { setTimeout(closeMenu, 50); });
+            });
+        })();
+    </script>
+    {% endif %}
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {
+                    // Silent failure is fine — the app works entirely
+                    // normally without the service worker.
+                });
             });
         }
     </script>
+
+    {% if user.is_authenticated %}
+    <script>
+        (function () {
+            const bell = document.getElementById('notifBell');
+            const dropdown = document.getElementById('notifDropdown');
+            const badge = document.getElementById('notifBadge');
+            const list = document.getElementById('notifDropdownList');
+            const enableBtn = document.getElementById('notifEnableBtn');
+            let lastCount = {{ UNREAD_NOTIFICATIONS|default:0 }};
+            let dropdownLoaded = false;
+
+            function getCookie(name) {
+                const match = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+                return match ? match.pop() : '';
+            }
+
+            function playDing() {
+                try {
+                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    [880, 1320].forEach(function (freq, i) {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.value = freq;
+                        gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.09);
+                        gain.gain.linearRampToValueAtTime(0.15, ctx.currentTime + i * 0.09 + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.09 + 0.25);
+                        osc.connect(gain).connect(ctx.destination);
+                        osc.start(ctx.currentTime + i * 0.09);
+                        osc.stop(ctx.currentTime + i * 0.09 + 0.3);
+                    });
+                } catch (e) { /* Web Audio unsupported — silently skip */ }
+            }
+
+            function updateEnableButton() {
+                if (typeof Notification === 'undefined') return;
+                enableBtn.style.display = Notification.permission === 'default' ? 'inline-block' : 'none';
+            }
+
+            if (enableBtn) {
+                enableBtn.addEventListener('click', function () {
+                    Notification.requestPermission().then(updateEnableButton);
+                });
+                updateEnableButton();
+            }
+
+            function renderItems(items) {
+                if (!items.length) {
+                    list.innerHTML = '<p style="padding:1rem;color:var(--text-muted);font-size:0.8rem;text-align:center;">No notifications yet.</p>';
+                    return;
+                }
+                list.innerHTML = items.map(function (n) {
+                    return '<button class="notif-item ' + (n.is_read ? '' : 'unread') + '" data-id="' + n.id + '" data-link="' + (n.link || '') + '">' +
+                        '<div class="notif-title">' + n.title + '</div>' +
+                        '<div class="notif-message">' + n.message + '</div>' +
+                        '<div class="notif-meta">' + n.category + ' · ' + n.created_at + '</div>' +
+                        '</button>';
+                }).join('');
+                list.querySelectorAll('.notif-item').forEach(function (el) {
+                    el.addEventListener('click', function () {
+                        const id = el.dataset.id;
+                        const link = el.dataset.link;
+                        fetch('/notifications/' + id + '/read.json', {
+                            method: 'POST',
+                            headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                        }).then(function () {
+                            if (link) window.location = link;
+                            else { el.classList.remove('unread'); poll(); }
+                        });
+                    });
+                });
+            }
+
+            function poll() {
+                fetch('/notifications/unread.json')
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (data.count > lastCount) {
+                            playDing();
+                            if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && data.items.length) {
+                                const newest = data.items[0];
+                                new Notification(newest.title, { body: newest.message, icon: '/static/img/icon-192.png' });
+                            }
+                        }
+                        lastCount = data.count;
+                        badge.textContent = data.count;
+                        badge.style.display = data.count ? 'inline-block' : 'none';
+                        if (dropdown.classList.contains('open') || !dropdownLoaded) {
+                            renderItems(data.items);
+                            dropdownLoaded = true;
+                        }
+                    })
+                    .catch(function () {});
+            }
+
+            bell.addEventListener('click', function (e) {
+                e.stopPropagation();
+                dropdown.classList.toggle('open');
+                bell.setAttribute('aria-expanded', dropdown.classList.contains('open'));
+                if (dropdown.classList.contains('open')) poll();
+            });
+            document.addEventListener('click', function (e) {
+                if (!dropdown.contains(e.target) && e.target !== bell) dropdown.classList.remove('open');
+            });
+
+            poll();
+            setInterval(poll, 20000);
+        })();
+    </script>
+    {% endif %}
+
+    <script>
+        (function () {
+            function attachPredictiveText(textarea) {
+                let debounceTimer;
+                const box = document.createElement('div');
+                box.className = 'predictive-suggestions';
+                textarea.insertAdjacentElement('afterend', box);
+
+                function currentLinePrefix() {
+                    const value = textarea.value;
+                    const cursor = textarea.selectionStart;
+                    const lastNewline = value.lastIndexOf('\n', cursor - 1);
+                    return value.slice(lastNewline + 1, cursor);
+                }
+
+                function clearSuggestions() {
+                    box.innerHTML = '';
+                    box.style.display = 'none';
+                }
+
+                function applySuggestion(suggestion) {
+                    const value = textarea.value;
+                    const cursor = textarea.selectionStart;
+                    const lastNewline = value.lastIndexOf('\n', cursor - 1);
+                    const before = value.slice(0, lastNewline + 1);
+                    const after = value.slice(cursor);
+                    textarea.value = before + suggestion + after;
+                    const newCursor = (before + suggestion).length;
+                    textarea.setSelectionRange(newCursor, newCursor);
+                    textarea.focus();
+                    clearSuggestions();
+                }
+
+                function renderSuggestions(suggestions) {
+                    if (!suggestions.length) { clearSuggestions(); return; }
+                    box.innerHTML = '';
+                    suggestions.forEach(function (s) {
+                        const chip = document.createElement('button');
+                        chip.type = 'button';
+                        chip.className = 'predictive-chip';
+                        chip.textContent = s;
+                        chip.addEventListener('mousedown', function (e) {
+                            e.preventDefault();
+                            applySuggestion(s);
+                        });
+                        box.appendChild(chip);
+                    });
+                    box.style.display = 'flex';
+                }
+
+                textarea.addEventListener('input', function () {
+                    clearTimeout(debounceTimer);
+                    debounceTimer = setTimeout(function () {
+                        const prefix = currentLinePrefix();
+                        if (prefix.trim().length < 3) { clearSuggestions(); return; }
+                        fetch('/predict-text/?q=' + encodeURIComponent(prefix))
+                            .then(function (r) { return r.json(); })
+                            .then(function (data) { renderSuggestions(data.suggestions || []); })
+                            .catch(function () {});
+                    }, 250);
+                });
+
+                textarea.addEventListener('blur', function () {
+                    setTimeout(clearSuggestions, 150);
+                });
+            }
+
+            document.querySelectorAll('textarea[data-predictive="true"]').forEach(attachPredictiveText);
+        })();
+    </script>
+
+    {% if user.is_authenticated %}
+    <script>
+        (function () {
+            const TIMEOUT_MS = {{ SESSION_TIMEOUT_SECONDS|default:1800 }} * 1000;
+            const WARNING_LEAD_MS = 60000; // show the modal 60s before logout
+            const modal = document.getElementById('sessionTimeoutModal');
+            const countdownEl = document.getElementById('sessionCountdown');
+            const stayBtn = document.getElementById('staySignedInBtn');
+            const logoutBtn = document.getElementById('logoutNowBtn');
+
+            let warnTimer, expireTimer, countdownInterval;
+
+            function getCookie(name) {
+                const match = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+                return match ? match.pop() : '';
+            }
+
+            function doLogout(expired) {
+                fetch('/accounts/logout/', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                }).finally(function () {
+                    window.location.href = '/accounts/login/' + (expired ? '?expired=1' : '');
+                });
+            }
+
+            function showWarning() {
+                let secondsLeft = Math.floor(WARNING_LEAD_MS / 1000);
+                countdownEl.textContent = secondsLeft;
+                modal.style.display = 'flex';
+                countdownInterval = setInterval(function () {
+                    secondsLeft -= 1;
+                    countdownEl.textContent = Math.max(secondsLeft, 0);
+                    if (secondsLeft <= 0) clearInterval(countdownInterval);
+                }, 1000);
+            }
+
+            function resetTimers() {
+                clearTimeout(warnTimer);
+                clearTimeout(expireTimer);
+                clearInterval(countdownInterval);
+                modal.style.display = 'none';
+                warnTimer = setTimeout(showWarning, TIMEOUT_MS - WARNING_LEAD_MS);
+                expireTimer = setTimeout(function () { doLogout(true); }, TIMEOUT_MS);
+            }
+
+            // Genuine user interaction only — deliberately NOT tied to the
+            // notification poller above, or a forgotten-but-open tab
+            // would never time out.
+            ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll'].forEach(function (evt) {
+                document.addEventListener(evt, function () {
+                    if (modal.style.display === 'none') resetTimers();
+                }, { passive: true });
+            });
+
+            stayBtn.addEventListener('click', function () {
+                fetch('/session-ping/').catch(function () {});
+                resetTimers();
+            });
+
+            logoutBtn.addEventListener('click', function () { doLogout(false); });
+
+            resetTimers();
+        })();
+    </script>
+    {% endif %}
 </body>
 </html>

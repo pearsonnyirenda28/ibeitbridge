@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:800px;">
+    <img src="/static/img/logo.png" alt="{{ BRAND_COUNCIL }} crest" style="height:90px;width:auto;margin-bottom:1rem;">
+    <h1>About {{ BRAND_SHORT_NAME }}</h1>
+    <p style="color:var(--text-secondary);">{{ BRAND_NAME }}</p>
+
+    <h3>What this system is</h3>
+    <p>
+        {{ BRAND_SHORT_NAME }} is a centralized platform for {{ BRAND_COUNCIL }}
+        to manage documents, approval workflows, board meetings and resolutions,
+        and departmental administration — replacing manual, paper-based
+        processes with a secure digital system. It brings several functions
+        that used to live in separate paper trails or spreadsheets into one
+        place with proper access control and an audit trail.
+    </p>
+
+    <h3>What it covers</h3>
+    <table>
+        <tr><th>Module</th><th>What it does</th></tr>
+        <tr><td>User &amp; Role Management</td><td>Accounts, departments, and roles (Town Clerk, Councillor, Department Head, etc.)</td></tr>
+        <tr><td>Document Management</td><td>Upload, categorize, and view documents — with AI-powered text extraction</td></tr>
+        <tr><td>AI / OCR</td><td>Google Gemini reads scanned/uploaded documents and produces a summary automatically</td></tr>
+        <tr><td>Workflow Management</td><td>Multi-step approval chains with role-gated sign-off and a full audit trail</td></tr>
+        <tr><td>Board Meeting Management</td><td>Scheduling, agendas, live meeting facilitation, attendance, and video conferencing</td></tr>
+        <tr><td>Resolutions</td><td>Formal WHEREAS/THEREFORE council decisions, council voting, and Ministry approval routing</td></tr>
+        <tr><td>Notifications</td><td>In-app alerts (with sound and browser push) for approvals, meetings, and resolution updates</td></tr>
+    </table>
+
+    <h3>What it's built on</h3>
+    <p>
+        Django (Python) on the backend, with PostgreSQL recommended for
+        production. Documents are read using Google's Gemini AI (Interactions
+        API) for text extraction and summarization. Video meetings run on
+        Jitsi Meet, embedded directly in the page. The system is installable
+        as a Progressive Web App on phones, tablets, and desktops.
+    </p>
+
+    <h3>Design principles this system follows</h3>
+    <ul>
+        <li><strong>Documents are view-only, never editable</strong> — corrections happen via a new upload, not silently changing a record after the fact.</li>
+        <li><strong>No downloads for non-previewable file types</strong> — Word/Excel/PowerPoint files are never served raw; AI-extracted text stands in for them.</li>
+        <li><strong>Duplicate uploads are blocked</strong> by content hash, not just filename.</li>
+        <li><strong>Every permission request is tied to a real feature</strong> — camera for document scanning, location for meeting check-in, notifications for alerts — never requested speculatively.</li>
+        <li><strong>Superuser-only administration</strong> — Admin Console, Manage Users, and System Overview are restricted beyond ordinary staff access.</li>
+    </ul>
+
+    <p style="margin-top:1.5rem;"><a href="{% url 'core:how_to_use' %}">See the "How to Use" guide →</a></p>
+    <p><a href="{% url 'core:admin_console' %}">&larr; Back to Admin Console</a></p>
+</div>
+{% endblock %}

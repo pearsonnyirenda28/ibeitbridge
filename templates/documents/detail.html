@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="card" style="max-width:700px;">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.75rem;">
         <h1>{{ document.title }}</h1>
         {% if document.is_confidential %}<span class="badge">Confidential</span>{% endif %}
     </div>
@@ -14,16 +14,40 @@
     <p>{{ document.description }}</p>
     {% endif %}
 
+    {% if is_previewable %}
     <p>
-        <a href="{{ document.file.url }}" class="btn btn-primary" target="_blank" rel="noopener">
-            View / Download File
+        <a href="{% url 'documents:view_file' document.pk %}" class="btn btn-primary" target="_blank" rel="noopener">
+            View Document
         </a>
+        <span style="color:var(--text-muted);font-size:0.8rem;margin-left:0.5rem;">
+            Opens in-browser — no download link is provided.
+        </span>
     </p>
+
+    <div style="border:1px solid var(--glass-border);border-radius:var(--radius-md);overflow:hidden;margin-bottom:1rem;">
+        <iframe src="{% url 'documents:view_file' document.pk %}" style="width:100%;height:500px;border:none;background:#fff;" title="{{ document.title }}"></iframe>
+    </div>
+    {% else %}
+    <div class="alert">
+        <strong>In-browser preview isn't available for this file type</strong>
+        <p style="font-size:0.88rem;margin:0.4rem 0 0;">
+            Word, Excel, and PowerPoint files can't be rendered inside a browser tab —
+            no set of settings changes that, since browsers have no built-in viewer for
+            them. To keep this a strict no-download system, the original file isn't
+            served for preview at all. Use the AI-extracted text below instead.
+        </p>
+    </div>
+    {% endif %}
 
     <h3>AI / OCR Status</h3>
     <p><span class="badge">{{ document.get_ocr_status_display }}</span></p>
 
     {% if document.ocr_result %}
+        {% if document.ocr_status == "failed" and document.ocr_result.error %}
+        <div class="alert alert-error">
+            <strong>AI/OCR failed:</strong> {{ document.ocr_result.error }}
+        </div>
+        {% endif %}
         {% if document.ocr_result.summary %}
         <h3>AI Summary</h3>
         <p>{{ document.ocr_result.summary }}</p>

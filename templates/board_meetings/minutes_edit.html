@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:760px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+        <h1>Minutes: {{ meeting.title }}</h1>
+        {% if meeting.minutes_finalized %}<span class="badge">Finalized</span>{% endif %}
+    </div>
+    <p style="color:var(--text-secondary);font-size:0.88rem;">
+        Assigned minute-taker: {{ meeting.minute_taker|default:"Not assigned" }}.
+        {% if meeting.live_notes %}Pre-filled from the live session notes — edit freely into the formal record.{% endif %}
+    </p>
+
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-primary">Save Minutes</button>
+        <a href="{% url 'board_meetings:minutes_export' meeting.pk %}" class="btn" style="margin-left:0.75rem;">
+            🔒 Export as Encrypted .docx
+        </a>
+        <a href="{% url 'board_meetings:detail' meeting.pk %}" style="margin-left:0.75rem;">Cancel</a>
+    </form>
+</div>
+{% endblock %}

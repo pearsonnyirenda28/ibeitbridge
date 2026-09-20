@@ -1,36 +1,7 @@
-# Environment / secrets
+venv/
+__pycache__/
+*.pyc
+db.sqlite3
 .env
-.env.*
-*.env
-
-# Dependencies (if any)
-vendor/
-node_modules/
-composer.lock
-package-lock.json
-
-# Uploads & storage
-uploads/
-storage/
 media/
-temp/
-
-# Logs
-*.log
-logs/
-
-# OS junk
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# IDE
-.idea/
-.vscode/
-*.swp
-*.swo
-
-# Compiled assets
-public/build/
-public/css/*.min.css
-public/js/*.min.js
+staticfiles/

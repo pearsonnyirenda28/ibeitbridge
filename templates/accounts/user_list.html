@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<div style="display:flex;justify-content:space-between;align-items:center;">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
     <h1>Manage Users</h1>
     <a href="{% url 'accounts:user_create' %}" class="btn btn-primary">+ New User</a>
 </div>
 
-<table>
+<table style="overflow:visible;">
 <tr>
     <th>Username</th><th>Name</th><th>Department</th><th>Roles</th>
     <th>Staff</th><th>Superuser</th><th>Active</th><th></th>
@@ -20,12 +20,35 @@
     <td>{% if u.is_superuser %}Yes{% else %}No{% endif %}</td>
     <td>{% if u.is_active %}Yes{% else %}No{% endif %}</td>
     <td>
-        <a href="{% url 'accounts:user_edit' u.pk %}">Edit</a>
-        {% if u != request.user %}
-        &nbsp;|&nbsp;<a href="{% url 'accounts:user_delete' u.pk %}" style="color:#FF9C7A;">Delete</a>
-        {% endif %}
+        <div class="notif-bell-wrap row-actions">
+            <button type="button" class="btn row-actions-btn" aria-expanded="false">⋮</button>
+            <div class="notif-dropdown" style="width:160px;">
+                <a href="{% url 'accounts:user_edit' u.pk %}" class="notif-item">✏️ Edit</a>
+                {% if u != request.user %}
+                <a href="{% url 'accounts:user_delete' u.pk %}" class="notif-item" style="color:var(--danger-deep);">🗑 Delete</a>
+                {% endif %}
+            </div>
+        </div>
     </td>
 </tr>
 {% empty %}<tr><td colspan="8">No users yet.</td></tr>{% endfor %}
 </table>
+
+<script>
+(function () {
+    document.querySelectorAll('.row-actions-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const dropdown = btn.nextElementSibling;
+            document.querySelectorAll('.notif-dropdown.open').forEach((d) => {
+                if (d !== dropdown) d.classList.remove('open');
+            });
+            dropdown.classList.toggle('open');
+        });
+    });
+    document.addEventListener('click', () => {
+        document.querySelectorAll('.notif-dropdown.open').forEach((d) => d.classList.remove('open'));
+    });
+})();
+</script>
 {% endblock %}

@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block extra_head %}
+<script src="https://{{ JITSI_DOMAIN }}/external_api.js"></script>
+<style>
+    #jitsi-container {
+        width: 100%;
+        height: 75vh;
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        border: 1px solid var(--glass-border);
+        box-shadow: var(--glass-shadow);
+    }
+    #jitsi-error {
+        display: none;
+    }
+</style>
+{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+    <h1>{{ meeting.title }}</h1>
+    <a href="{% url 'board_meetings:detail' meeting.pk %}" class="btn">&larr; Back to Meeting</a>
+</div>
+
+<div id="jitsi-error" class="card" style="border-color:rgba(232,93,58,0.5);">
+    <strong>Couldn't load the video call.</strong>
+    <p style="color:var(--text-secondary);font-size:0.9rem;">
+        This usually means <code>{{ JITSI_DOMAIN }}</code> didn't respond — check your
+        internet connection, or that the video server address in settings is correct.
+        You can retry, or contact the meeting chairperson.
+    </p>
+    <button class="btn btn-primary" onclick="location.reload()">Retry</button>
+</div>
+
+{% if can_record %}
+<div class="card" style="margin-bottom:1rem;">
+    <strong>Recording (Chairperson / Co-Chair only)</strong>
+    <p style="color:var(--text-secondary);font-size:0.85rem;">
+        On the free public video server this system uses, recording saves to
+        <strong>your own Dropbox account</strong> (Jitsi will prompt you to connect
+        one the first time) — it does not save into iBeitbridge directly. For
+        recordings stored within this system, the video server needs to be
+        self-hosted with its own recording infrastructure (see README).
+    </p>
+    <button type="button" id="startRecordingBtn" class="btn btn-primary">⏺ Start Recording</button>
+    <button type="button" id="stopRecordingBtn" class="btn btn-danger" style="display:none;">⏹ Stop Recording</button>
+</div>
+{% endif %}
+
+<div id="jitsi-container"></div>
+
+<script>
+    (function () {
+        const container = document.querySelector('#jitsi-container');
+        const errorBox = document.querySelector('#jitsi-error');
+
+        if (typeof JitsiMeetExternalAPI === 'undefined') {
+            // The external_api.js script tag above failed to load or
+            // execute (network issue, ad-blocker, server down) — show a
+            // clear message instead of leaving a silent blank box.
+            container.style.display = 'none';
+            errorBox.style.display = 'block';
+            return;
+        }
+
+        const domain = "{{ JITSI_DOMAIN }}";
+        const options = {
+            roomName: "{{ meeting.room_name }}",
+            width: "100%",
+            height: "100%",
+            parentNode: container,
+            userInfo: {
+                displayName: "{{ user.get_full_name|default:user.username|escapejs }}"
+            },
+            configOverwrite: {
+                prejoinPageEnabled: true,
+            },
+            interfaceConfigOverwrite: {
+                SHOW_JITSI_WATERMARK: false,
+                SHOW_WATERMARK_FOR_GUESTS: false,
+            },
+        };
+
+        let api;
+        try {
+            api = new JitsiMeetExternalAPI(domain, options);
+        } catch (err) {
+            container.style.display = 'none';
+            errorBox.style.display = 'block';
+            return;
+        }
+
+        // Lock the room with a passcode known only to authorized, invited
+        // users — so even someone who obtains the raw room name can't
+        // join without it. Authorized users here already passed the
+        // Django-side attendee check, so this happens transparently.
+        api.addEventListener("videoConferenceJoined", () => {
+            api.executeCommand("password", "{{ meeting.passcode|escapejs }}");
+        });
+
+        // When the user hangs up / leaves the call (Jitsi's own "leave"
+        // button), send them back to the meeting page automatically
+        // instead of leaving them staring at a dead iframe.
+        api.addEventListener("readyToClose", () => {
+            window.location.href = "{% url 'board_meetings:detail' meeting.pk %}";
+        });
+
+        // Deliberately NOT listening to the generic "errorOccurred" event
+        // to hide the whole call — Jitsi fires that for many minor,
+        // non-fatal issues (a participant's camera glitch, a transient
+        // reconnect) and Jitsi's own UI already shows its own connection
+        // status/reconnect indicator. Only a genuine failure to load the
+        // script or construct the API (handled above) shows our error
+        // panel — anything past that, trust Jitsi's own UI.
+
+        {% if can_record %}
+        const startBtn = document.getElementById('startRecordingBtn');
+        const stopBtn = document.getElementById('stopRecordingBtn');
+
+        startBtn.addEventListener('click', () => {
+            // 'file' mode on the public server routes to the recorder's
+            // own Dropbox via Jitsi's own OAuth prompt — this app has no
+            // control over where the file lands in that flow.
+            api.executeCommand('startRecording', { mode: 'file' });
+        });
+
+        api.addEventListener('recordingStatusChanged', (event) => {
+            const isRecording = event.on;
+            startBtn.style.display = isRecording ? 'none' : 'inline-block';
+            stopBtn.style.display = isRecording ? 'inline-block' : 'none';
+        });
+
+        stopBtn.addEventListener('click', () => {
+            api.executeCommand('stopRecording', 'file');
+        });
+        {% endif %}
+    })();
+</script>
+{% endblock %}

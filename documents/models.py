@@ -31,6 +31,10 @@ class Document(TimeStampedModel):
 
     title = models.CharField(max_length=255)
     file = models.FileField(upload_to="documents/%Y/%m/")
+    content_hash = models.CharField(
+        max_length=64, blank=True, db_index=True,
+        help_text="SHA-256 of the file content, used to block duplicate uploads",
+    )
     category = models.ForeignKey(
         DocumentCategory, null=True, blank=True, on_delete=models.SET_NULL, related_name="documents"
     )

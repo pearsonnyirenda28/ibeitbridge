@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+    <h1>Resolutions</h1>
+    <a href="{% url 'board_meetings:resolution_create' %}" class="btn btn-primary">+ Draft Resolution</a>
+</div>
+
+<div class="card" style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+    <strong style="font-family:'Fraunces',serif;">Year:</strong>
+    <a href="{% url 'board_meetings:resolution_list' %}" class="btn {% if not selected_year %}btn-primary{% endif %}">All</a>
+    {% for year in available_years %}
+    <a href="?year={{ year }}" class="btn {% if selected_year == year %}btn-primary{% endif %}">{{ year }}</a>
+    {% endfor %}
+</div>
+
+<table>
+    <tr><th>Number</th><th>Title</th><th>Type</th><th>Status</th><th>Meeting</th><th>Proposed</th></tr>
+    {% for r in resolutions %}
+    <tr>
+        <td><a href="{% url 'board_meetings:resolution_detail' r.pk %}">{{ r.number }}</a></td>
+        <td>{{ r.title }}</td>
+        <td>{{ r.get_resolution_type_display }}</td>
+        <td><span class="badge">{{ r.get_status_display }}</span></td>
+        <td>{{ r.meeting }}</td>
+        <td>{{ r.date_proposed }}</td>
+    </tr>
+    {% empty %}<tr><td colspan="6">No resolutions {% if selected_year %}for {{ selected_year }}{% else %}yet{% endif %}.</td></tr>{% endfor %}
+</table>
+{% endblock %}

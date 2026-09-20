@@ -3,6 +3,11 @@
 <div class="card" style="max-width:400px;margin:2rem auto;text-align:center;">
     <img src="/static/img/logo.png" alt="{{ BRAND_COUNCIL }} crest" style="height:120px;width:auto;margin-bottom:0.75rem;">
     <h2>Sign in to {{ BRAND_SHORT_NAME }}</h2>
+    {% if request.GET.expired %}
+    <div class="alert alert-error" style="text-align:left;">
+        You were signed out after a period of inactivity, for security. Please log in again.
+    </div>
+    {% endif %}
     <form method="post" style="text-align:left;">
         {% csrf_token %}
         {{ form.as_p }}

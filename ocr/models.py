@@ -17,6 +17,9 @@ class OCRResult(models.Model):
     summary = models.TextField(
         blank=True, help_text="Optional short AI-generated summary of the document"
     )
+    error = models.TextField(
+        blank=True, help_text="Stores the failure reason if AI/OCR processing failed"
+    )
     processed_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+    <h1>{{ entry.label }}</h1>
+    <div>
+        <a href="{% url 'core:admin_console' %}" class="btn" style="margin-right:0.5rem;">&larr; Admin Console</a>
+        <a href="{% url 'core:admin_model_create' slug %}" class="btn btn-primary">+ New</a>
+    </div>
+</div>
+
+<table style="overflow:visible;">
+    <tr>
+        {% for h in headers %}<th>{{ h }}</th>{% endfor %}
+        <th></th>
+    </tr>
+    {% for row in rows %}
+    <tr>
+        {% for val in row.values %}<td>{{ val|default:"—" }}</td>{% endfor %}
+        <td>
+            <div class="notif-bell-wrap row-actions">
+                <button type="button" class="btn row-actions-btn" aria-expanded="false">⋮</button>
+                <div class="notif-dropdown" style="width:160px;">
+                    <a href="{% url 'core:admin_model_edit' slug row.pk %}" class="notif-item">✏️ Edit</a>
+                    <a href="{% url 'core:admin_model_delete' slug row.pk %}" class="notif-item" style="color:var(--danger-deep);">🗑 Delete</a>
+                </div>
+            </div>
+        </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="{{ headers|length|add:1 }}">No entries yet.</td></tr>
+    {% endfor %}
+</table>
+
+<script>
+(function () {
+    document.querySelectorAll('.row-actions-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const dropdown = btn.nextElementSibling;
+            document.querySelectorAll('.notif-dropdown.open').forEach((d) => {
+                if (d !== dropdown) d.classList.remove('open');
+            });
+            dropdown.classList.toggle('open');
+        });
+    });
+    document.addEventListener('click', () => {
+        document.querySelectorAll('.notif-dropdown.open').forEach((d) => d.classList.remove('open'));
+    });
+})();
+</script>
+{% endblock %}

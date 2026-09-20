@@ -1,13 +1,27 @@
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.views import LoginView
 from django.contrib import messages
+from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import User
-from .forms import AdminUserCreateForm, AdminUserEditForm
+from .forms import AdminUserCreateForm, AdminUserEditForm, DatabaseAuthenticationForm
 
 
 class BrandedLoginView(LoginView):
     template_name = "accounts/login.html"
+    authentication_form = DatabaseAuthenticationForm
+
+    def post(self, request, *args, **kwargs):
+        from core.db_router import set_current_db_alias
+        valid_aliases = {alias for alias, _ in settings.DATABASE_CHOICES}
+        chosen = request.POST.get("database", "default")
+        set_current_db_alias(chosen if chosen in valid_aliases else "default")
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        self.request.session["db_alias"] = form.cleaned_data.get("database", "default")
+        return response
 
 
 def _is_admin(user):
@@ -28,6 +42,13 @@ def user_create(request):
         form = AdminUserCreateForm(request.POST)
         if form.is_valid():
             user = form.save()
+            from django.conf import settings
+            from notifications.services import notify
+            notify(
+                user, category="system", title=f"Welcome to {settings.BRAND_SHORT_NAME}",
+                message="Your account has been created. Explore the dashboard to get started.",
+                link="/dashboard/",
+            )
             messages.success(request, f"User '{user.username}' created.")
             return redirect("accounts:user_list")
     else:

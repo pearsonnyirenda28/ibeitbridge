@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:760px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.5rem;">
+        <div>
+            <h1>{{ meeting.title }}</h1>
+            <p style="color:var(--text-secondary);">
+                {{ meeting.get_meeting_type_display }}
+                {% if meeting.committee %} · {{ meeting.committee }}{% endif %}
+                · {{ meeting.scheduled_date|date:"Y-m-d H:i" }}
+                {% if meeting.venue %} · {{ meeting.venue }}{% endif %}
+            </p>
+        </div>
+        <span class="badge">{{ meeting.get_status_display }}</span>
+        {% if meeting.status == "in_session" %}<span class="badge" style="background:rgba(232,93,58,0.16);border-color:var(--danger);color:var(--danger-deep);">🔴 Live</span>{% endif %}
+    </div>
+
+    <p>Chairperson: {{ meeting.chairperson|default:"Not assigned" }}</p>
+
+    <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;margin:1rem 0;">
+        {% if meeting.is_virtual and can_join %}
+        <a href="{% url 'board_meetings:join' meeting.pk %}" class="btn btn-primary">▶ Join Video Meeting</a>
+        {% endif %}
+
+        {% if meeting.status == "scheduled" and can_manage %}
+        <form method="post" action="{% url 'board_meetings:set_status' meeting.pk 'in_session' %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary">Start Session</button>
+        </form>
+        {% elif meeting.status == "in_session" and can_manage %}
+        <form method="post" action="{% url 'board_meetings:set_status' meeting.pk 'closed' %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn">Close Session</button>
+        </form>
+        {% endif %}
+
+        <div class="notif-bell-wrap" id="actionsDropdownWrap">
+            <button type="button" id="actionsMenuBtn" class="btn" aria-expanded="false">Actions ▾</button>
+            <div id="actionsMenu" class="notif-dropdown" style="width:240px;">
+                <a href="{% url 'board_meetings:ics' meeting.pk %}" class="notif-item">📅 Add to Calendar</a>
+                {% if meeting.is_virtual %}
+                <button type="button" id="copyJoinLinkBtn" class="notif-item">🔗 Copy Join Link</button>
+                {% endif %}
+                {% if can_manage %}
+                <a href="{% url 'board_meetings:run' meeting.pk %}" class="notif-item">🎛 Run This Meeting</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {% if can_edit_minutes %}
+    <p><a href="{% url 'board_meetings:minutes_edit' meeting.pk %}" class="btn">📝 Minutes {% if meeting.minutes_finalized %}(Finalized){% endif %}</a></p>
+    {% endif %}
+
+    {% if meeting.is_virtual %}
+        {% if not can_join %}
+        <div class="card">
+            <strong>Video conferencing is enabled for this meeting</strong>
+            {% if not meeting.is_joinable %}
+            <p style="color:var(--text-secondary);font-size:0.88rem;">
+                This meeting's date has passed, so the video call is no longer available —
+                even if it was never explicitly marked closed.
+            </p>
+            {% else %}
+            <p style="color:var(--text-secondary);font-size:0.88rem;">
+                You haven't been added to this meeting's attendee list, so you can't join the call.
+                Contact the chairperson if you believe this is a mistake.
+            </p>
+            {% endif %}
+        </div>
+        {% elif meeting.status == "scheduled" %}
+        <p style="color:var(--text-muted);font-size:0.85rem;">
+            ⏳ Waiting for the chairperson to start the session — you can still join early to test your camera/microphone.
+        </p>
+        {% endif %}
+    {% else %}
+    <div class="card">
+        <p style="color:var(--text-secondary);font-size:0.88rem;margin:0;">
+            Video conferencing is not enabled for this meeting.
+            {% if request.user.is_superuser %}
+            Enable it via <a href="{% url 'core:admin_model_edit' 'meetings' meeting.pk %}">Edit this meeting</a>
+            in the Admin Console — check "Is virtual" and save.
+            {% endif %}
+        </p>
+    </div>
+    {% endif %}
+
+    <h3 style="margin-top:1.5rem;">Agenda</h3>
+    <table>
+        <tr><th>#</th><th>Item</th><th>Presenter</th></tr>
+        {% for item in agenda_items %}
+        <tr><td>{{ item.order }}</td><td>{{ item.title }}</td><td>{{ item.presenter|default:"—" }}</td></tr>
+        {% empty %}<tr><td colspan="3">No agenda items yet — add them via the Admin Console.</td></tr>{% endfor %}
+    </table>
+
+    <h3 style="margin-top:1.5rem;">Resolutions from this meeting</h3>
+    <table>
+        <tr><th>Number</th><th>Title</th><th>Status</th></tr>
+        {% for r in resolutions %}
+        <tr>
+            <td><a href="{% url 'board_meetings:resolution_detail' r.pk %}">{{ r.number }}</a></td>
+            <td>{{ r.title }}</td>
+            <td><span class="badge">{{ r.get_status_display }}</span></td>
+        </tr>
+        {% empty %}<tr><td colspan="3">No resolutions recorded yet.</td></tr>{% endfor %}
+    </table>
+
+    <p style="margin-top:1.5rem;"><a href="{% url 'board_meetings:list' %}">&larr; Back to Meetings</a></p>
+</div>
+
+<script>
+(function () {
+    const menuBtn = document.getElementById('actionsMenuBtn');
+    const menu = document.getElementById('actionsMenu');
+    const wrap = document.getElementById('actionsDropdownWrap');
+    menuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        menu.classList.toggle('open');
+        menuBtn.setAttribute('aria-expanded', menu.classList.contains('open'));
+    });
+    document.addEventListener('click', (e) => {
+        if (!wrap.contains(e.target)) menu.classList.remove('open');
+    });
+
+    const copyBtn = document.getElementById('copyJoinLinkBtn');
+    if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+            const url = window.location.origin + "{% url 'board_meetings:join' meeting.pk %}";
+            navigator.clipboard.writeText(url).then(() => {
+                copyBtn.textContent = '✓ Copied!';
+                setTimeout(() => { copyBtn.textContent = '🔗 Copy Join Link'; }, 2000);
+            }).catch(() => {
+                alert('Could not copy automatically — link: ' + url);
+            });
+        });
+    }
+})();
+</script>
+{% endblock %}
