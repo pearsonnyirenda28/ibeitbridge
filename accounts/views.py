@@ -2,6 +2,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.views import LoginView
 from django.contrib import messages
 from django.conf import settings
+from django.db.models import Count
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import User
 from .forms import AdminUserCreateForm, AdminUserEditForm, DatabaseAuthenticationForm
@@ -19,8 +20,34 @@ class BrandedLoginView(LoginView):
         return super().post(request, *args, **kwargs)
 
     def form_valid(self, form):
+        user = form.get_user()
+        chosen_db = form.cleaned_data.get("database", "default")
+
+        # SECOND FACTOR CHECK. If this account has registered a biometric
+        # / security-key device, the username+password just verified is
+        # only the FIRST factor -- do NOT call Django's login() yet.
+        # Instead, remember who is mid-login in the session (the only
+        # way the /mfa/verify/ views know who to challenge) and send them
+        # to the second-factor page. Real login() happens in
+        # mfa.views.mfa_authenticate_complete, only after the device
+        # signature checks out.
+        #
+        # Any stale half-finished MFA state from a previous abandoned
+        # attempt is cleared first so it can't leak into this one.
+        from mfa.utils import user_has_mfa
+        if user_has_mfa(user, self.request):
+            for key in ("mfa_pending_user_id", "mfa_pending_db_alias", "mfa_auth_challenge"):
+                self.request.session.pop(key, None)
+            self.request.session["mfa_pending_user_id"] = user.pk
+            self.request.session["mfa_pending_db_alias"] = chosen_db
+            return redirect("mfa:verify")
+
         response = super().form_valid(form)
-        self.request.session["db_alias"] = form.cleaned_data.get("database", "default")
+        # No second factor required for this account -- login succeeded
+        # outright. Remember the database choice for every subsequent
+        # request this session makes (read by
+        # core.middleware.DatabaseSwitchMiddleware).
+        self.request.session["db_alias"] = chosen_db
         return response
 
 
@@ -31,7 +58,11 @@ def _is_admin(user):
 @login_required
 @user_passes_test(_is_admin)
 def user_list(request):
-    users = User.objects.select_related("department").prefetch_related("roles").order_by("username")
+    users = (
+        User.objects.select_related("department").prefetch_related("roles")
+        .annotate(mfa_count=Count("webauthn_credentials"))  # one query, not one per row
+        .order_by("username")
+    )
     return render(request, "accounts/user_list.html", {"users": users})
 
 

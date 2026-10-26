@@ -9,5 +9,10 @@
     <p>{{ resolution.therefore_clauses|linebreaks }}</p>
     <h3>Votes</h3>
     <p>Yes: {{ resolution.vote_tally.yes }} | No: {{ resolution.vote_tally.no }} | Abstain: {{ resolution.vote_tally.abstain }}</p>
+
+    <p style="margin-top:1.5rem;display:flex;gap:0.75rem;flex-wrap:wrap;">
+        <a href="{% url 'board_meetings:resolution_pdf' resolution.pk %}" class="btn btn-primary">📄 Download Official PDF</a>
+        <a href="{% url 'board_meetings:resolution_history' resolution.pk %}" class="btn">🕐 View Change History</a>
+    </p>
 </div>
 {% endblock %}

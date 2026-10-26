@@ -83,7 +83,7 @@ completions as chips below the textarea while typing elsewhere
 Auto-logout after 30 minutes of real inactivity by default
 (`SESSION_TIMEOUT_SECONDS` in `.env`). Two layers, working together:
 
-1. **Server-side backstop** — `SESSION_COOKIE_AGE` + `SESSION_SAVE_EVERY_REQUEST=True`
+1. **Server-side backstop** — `SESSION_COOKIE_AGE` + the sliding-session middleware (`core/middleware.py::SlidingSessionMiddleware`)
    in `settings.py`. Still works with JavaScript disabled, just less precise.
 2. **Client-side real inactivity detection** (`templates/base.html`) — tracks
    actual mouse/keyboard/touch/scroll events, not just "did any HTTP request
@@ -318,10 +318,10 @@ any new one too.
 |---|---|
 | AI/OCR | Runs synchronously on upload (blocks the request briefly). Move to Celery + Redis before high-volume use — settings are commented out and ready in `settings.py`. |
 | Video calls | Public Jitsi test server by default — swap `JITSI_DOMAIN` for a self-hosted/JaaS instance for real reliability. |
-| PDF export | Resolutions/minutes have no PDF generation yet (WeasyPrint is in `requirements.txt`, unused so far). |
+| PDF export | Resolutions can now be exported as PDF (see below). **Finalized meeting minutes still have no PDF export** — only the encrypted `.docx` — so that half of this gap remains. |
 | Email notifications | In-app only — no email backend wired up. |
 | Object-level permissions | Confidential documents are department-scoped, not per-object (django-guardian is in requirements, not yet integrated). |
-| Audit trail | django-simple-history is in requirements but not yet added to models — add `HistoricalRecords()` to Resolution/Document/WorkflowInstance for a full change log. |
+| Audit trail | Now wired into `Document`, `Meeting`, and `Resolution` (see below). **`WorkflowInstance` is not yet covered**, and only Resolution has a dedicated frontend history page — Document/Meeting history is visible in Django admin only. |
 
 ## Navigation — "Menu ▾" dropdown next to the logo
 
@@ -460,30 +460,391 @@ Icons are pre-generated from the crest at `static/img/icon-*.png` — if
 you replace the logo, regenerate these (see the icon generation snippet
 in project history, or just create new 192/512/512-maskable/180 PNGs).
 
-## Visual theme — light glassmorphism
+## Visual theme — sage pastel, light glassmorphism
 
-Switched from the original dark green/gold glass theme to a **light**
-glassmorphism system: white/translucent panels floating over a soft,
-lightly-tinted backdrop (`#f5f7f6` base), deep forest green
-(`#1F4924`, `BRAND_PRIMARY_COLOR`) as the primary accent instead of the
-previous darker green, with gold (`#F2A900`, unchanged) as the secondary
-accent.
+Light glassmorphism system: white/translucent panels floating over a
+soft, lightly-tinted backdrop (`#f5f7f6` base). Palette is **sage
+pastel**: soft sage green (`#8FA680`, `BRAND_PRIMARY_COLOR`) with pastel
+gold (`#D9B26A`, `BRAND_ACCENT_COLOR`) as the accent — shifted from an
+earlier deep forest green.
 
-**Why the ambient background blobs stayed** (just re-tuned light instead
-of dark): `backdrop-filter: blur()` needs something with texture/color
-variation behind it to actually blur — a flat single-color background
-gives the blur nothing to do, so the glass panels would just look like
-plain translucent boxes. The soft blurred color shapes in `.bg-scene`
-exist specifically so the glassmorphism effect has something to blur.
+**Why the ambient background blobs exist**: `backdrop-filter: blur()`
+needs something with texture/color variation behind it to actually
+blur — a flat single-color background gives the blur nothing to do, so
+glass panels would just look like plain translucent boxes. The soft
+blurred sage/gold shapes in `.bg-scene` exist specifically for that.
 
-**A real bug this surfaced and fixed**: several pale/pastel colors
-(`#FFD9CB`, `#FF9C7A`, `#FFB6A0`) had been used as text colors
-specifically because they were readable against the old *dark*
-backgrounds — pale pink-orange text on a light background has almost no
-contrast and would have been nearly invisible. Replaced all of these
-with `var(--danger-deep)`, a properly dark red suited to light
-backgrounds. Also swept every template for any other hardcoded hex
-colors — none remained after the fix.
+**A real accessibility bug this caught**: pure pastel sage is light by
+definition, so white button text on it only reached a 2.65:1 contrast
+ratio — badly failing WCAG AA's 4.5:1 minimum for normal text. Rather
+than abandon the pastel look, added a **derived deep-sage token**
+(`--brand-primary-deep: #5C7350`) used specifically where white text
+sits on top (buttons). `--brand-primary` itself stays the true light
+pastel for badges, borders, and other non-text-critical surfaces. Every
+text/background pairing was checked against the actual WCAG contrast
+formula before shipping — `--text-muted`, `--gold-deep`, and
+`--danger-deep` were each adjusted after failing their first pass
+(final values: 4.80, 5.29, 5.67; white-on-button: 5.22 — all clear the
+4.5 minimum).
+
+An earlier round also fixed a related bug: several pale colors
+(`#FFD9CB`, `#FF9C7A`, `#FFB6A0`) had been chosen specifically for
+readability against the original *dark* theme and were nearly invisible
+on light backgrounds — replaced with `var(--danger-deep)`.
+
+## Login security — show password, MFA, password policy
+
+### Show/hide password
+Every `<input type="password">` on every page gets an eye toggle
+automatically (one global script in `base.html` — login, user creation,
+anywhere else a password field appears), rather than per-form changes.
+
+### Multi-factor authentication (WebAuthn: Face ID / Windows Hello / fingerprint / security key)
+Users can register a biometric or hardware security key from the
+**Security (MFA)** link in the nav menu (`/mfa/setup/`). Once any device
+is registered, logging in becomes two steps: username+password, then a
+device prompt. **Your biometric data never leaves your device** — the
+server stores only a public key and a signature counter (replay
+protection), never a face or fingerprint.
+
+How the login flow works (`accounts/views.py::BrandedLoginView.form_valid`):
+after the password check passes, if the account has any registered
+device, Django's `login()` is **deliberately not called yet** — the user
+id is parked in the session as `mfa_pending_user_id` and the browser is
+sent to `/mfa/verify/`. Real `login()` only happens in
+`mfa.views.mfa_authenticate_complete`, after the device's signature
+verifies. The verify views therefore can't use `@login_required` (no
+authenticated session exists yet) — they check that session key
+instead, which is only ever set after the first factor passed.
+
+**Interaction with the database switcher, and a bug this caught:**
+mid-MFA the user isn't logged in, so `db_alias` isn't in their session
+yet — only `mfa_pending_db_alias`. `DatabaseSwitchMiddleware` now prefers
+that during the MFA step. Without it, the lookup `User(pk=<pending id>)`
+would have run against the *default* database even if they chose
+Archive — and could have resolved to a **different person** who happens
+to share that primary key there.
+
+**Hard requirements & caveats — read these:**
+- **WebAuthn only works over `localhost` or genuine HTTPS.** This is a
+  browser rule, not a setting here. Once deployed, set
+  `WEBAUTHN_RP_ID` (bare domain, e.g. `ibeitbridge.example.org`) and
+  `WEBAUTHN_ORIGIN` (the real `https://` URL) in `.env` — if they don't
+  exactly match what the browser sees, every attempt fails.
+- **Testing status** — see *MFA troubleshooting & self-test* below. The
+  server side and `webauthn.js` have been exercised end-to-end with a
+  software authenticator; the browser's own biometric prompt (Windows
+  Hello / Face ID) has not been, and can't be, from a test script.
+- **No account-recovery flow exists.** If someone loses their only
+  registered device they can't pass the second step. Until a recovery
+  process is built, an admin can remove a user's devices via Django
+  admin (`/admin/` → Webauthn credentials) to unlock them. Register
+  **at least two** devices for anyone important.
+
+### MFA policy
+`MFA_REQUIRED_FOR_STAFF` (default `True`): staff and superusers see a
+persistent reminder banner until they enroll a device, and **Manage
+Users** has an MFA column (Enrolled / Missing) so admins can follow up.
+This is a deliberately **soft** policy, not a hard login block — a hard
+block with no tested recovery path risks locking the people who run the
+system out of it entirely. Moving to a hard requirement is a reasonable
+next step once recovery exists.
+
+### Password policy
+Enforced by Django's `AUTH_PASSWORD_VALIDATORS` (min 8 characters, not
+too similar to user details, not a common password, not all-numeric) —
+now also *shown* on the Create User form so admins aren't guessing why
+a password was rejected. Not yet implemented: password expiry/rotation,
+password history (blocking reuse), and account lockout after repeated
+failed logins — all common in government security policies, none built.
+
+**Needs a migration and one new package:**
+```bash
+pip install webauthn
+python manage.py makemigrations
+python manage.py migrate
+python manage.py migrate --database=archive
+```
+
+## Passkey login (Face / Fingerprint button) — and what the buttons can't do
+
+The login page has a **"Sign in with Face / Fingerprint"** button, and
+`/mfa/setup/` has two registration buttons: **built-in biometric** (this
+device's Face ID / Touch ID / Windows Hello / Android fingerprint) and
+**security key** (USB/NFC).
+
+**What these buttons do NOT do — by design, not a limitation:** no web
+page can read a face or a fingerprint. Browsers expose no camera-matching
+or fingerprint-scanner API to sites. The button asks the *device* to run
+its own check and report back only "verified" plus a cryptographic
+signature. This also means **the site cannot choose face vs fingerprint**
+— the device picks whichever biometric you've set up in its OS settings
+(Windows Hello, Face ID, etc.). Nothing biometric is captured, sent, or
+stored by this system, which is exactly why no biometric-data law
+(consent, special-category storage rules) is triggered by it.
+
+- **Passkey login is passwordless:** the device's biometric (user
+  verification is *required*, not optional) replaces the password step —
+  possession of the device + something you are. Accounts with a device
+  registered can still use the normal password → device two-step.
+- Built-in biometric devices are registered as *discoverable* (resident)
+  credentials, which is what makes username-less sign-in possible; a
+  registered device is labelled by kind in the Security page.
+- The login button respects the **Database** dropdown above it — the
+  credential lookup runs against the database you selected.
+- Same HTTPS/localhost requirement and same "test it in a real browser"
+  caveat as the rest of MFA (see below). Existing devices registered
+  before this change are treated as built-in biometric devices.
+
+## Performance & optimization notes
+
+What was changed, and why (each was a specific, identifiable cost — no
+benchmarks were run, so none of this is a measured speed-up):
+
+| Change | Why |
+|---|---|
+| **Session no longer saved on every request** (`SESSION_SAVE_EVERY_REQUEST=False` + `SlidingSessionMiddleware`) | The notification bell polls every 20s per open tab; each poll was a DB write *and* silently kept the server-side session alive forever, defeating the idle timeout. Real activity still slides expiry; polling does neither. |
+| **Polling pauses while the tab is hidden** | A backgrounded tab no longer hits the server 3×/minute. |
+| **OCR runs in a background thread** (`OCR_ASYNC`) | The upload request used to block for the whole Gemini round-trip. Document page auto-refreshes while it runs. Carries the chosen database across to the thread (thread-local routing). Not a Celery substitute. |
+| **Phrase learning batched, and only learns what the UI can use** | Was storing every 4–8 word window of every sentence with 1–2 queries *each* (thousands of queries per save). Suggestions only ever match from the start of a sentence, so it now stores sentence-initial phrases + the full sentence in ~3 queries. Matching is now case-sensitive when merging duplicates ("Whereas…" and "WHEREAS…" count separately). |
+| **N+1 fixes** | Meetings list (attendee check ran 2 queries per meeting; chairperson per row) and Manage Users (MFA status per row) now use prefetch/annotate. |
+| **Database indexes** | Notifications (recipient+read, recipient+date), Documents (department+confidential, OCR status), Meetings & Resolutions (date, status). Needs a migration. |
+| **MFA enrollment flag cached in session** | The reminder banner queried the DB on every page for staff/superusers. |
+| **Gzip for text responses only** (`SelectiveGZipMiddleware`) | HTML/CSS/JS/JSON compress well; already-compressed PDFs/images are skipped (Django's stock middleware would burn CPU on them and drop `Content-Length`). |
+| **`DB_CONN_MAX_AGE`** | Off by default (right for SQLite/`runserver`); set to 60 on PostgreSQL to reuse connections. |
+| **No-`backdrop-filter` fallback + `will-change` on blobs** | Blur effects are GPU-heavy on older office PCs; browsers without support now get solid panels. |
+| WebAuthn JS moved to a cacheable `static/js/webauthn.js` | Was copy-pasted inline into three templates. |
+
+**Deliberately not done:** self-hosting the Google Fonts (needs the font
+files; two external requests on first load), WhiteNoise/hashed static
+filenames (templates hardcode `/static/...` paths, so hashing would give
+no cache-busting without a template refactor), Celery (needs Redis),
+template-fragment/page caching (pages are per-user and permission-scoped,
+so caching them is a correctness risk for little gain).
+
+**Needs a migration** (new `kind` field on devices + the indexes above):
+```bash
+python manage.py makemigrations
+python manage.py migrate
+python manage.py migrate --database=archive
+```
+
+## File compression (on upload, and for the backlog)
+
+New uploads are compressed automatically; `Document.original_size` records
+what was uploaded and the document page shows the saving. The upload form
+has a **"Keep original quality"** checkbox to opt out per file.
+
+| File type | What happens | Default |
+|---|---|---|
+| **JPEG / PNG** (photos, camera scans) | Downscaled to max 2600 px on the long side (≈ A4 at 200 dpi — fine for reading and OCR), re-encoded in the **same format** (names/types never change). Kept only if ≥ 5% smaller. | **On** |
+| **PDF** | Lossless pass only (content streams + duplicate objects). Signed, certified and encrypted PDFs are **never** touched. Usually saves little — scanned PDFs are already full of compressed images. | **Off** (`COMPRESS_PDFS`) |
+| **Word / Excel / PowerPoint** | Not touched — already ZIP archives, re-compressing gains almost nothing. | — |
+
+**Why PDFs are off by default:** rewriting a PDF — even losslessly —
+invalidates any digital signature, and signed documents are exactly what
+a records system holds. Turn it on only if you know your PDFs are
+unsigned. Real PDF shrinking means downsampling embedded images
+(Ghostscript/qpdf), which isn't bundled.
+
+**Things to know before relying on it**
+- **Image compression is lossy and the original isn't kept.** If any
+  uploads must be preserved bit-for-bit (legal originals), tick *Keep
+  original quality*, or set `COMPRESS_UPLOADS=False` globally.
+- **EXIF is stripped** (after applying rotation so the image looks the
+  same). That removes GPS coordinates from phone photos — good for
+  privacy — but also the capture date/camera info.
+- **`content_hash` is the hash of the file *as uploaded*** (its job is
+  blocking duplicate uploads), so for a compressed file it no longer
+  matches the bytes on disk. Re-uploading the same original is still
+  caught as a duplicate.
+- Compression never blocks an upload: any failure (unreadable image,
+  decompression-bomb-sized dimensions, library missing) just stores the
+  original.
+
+**Backlog:** `python manage.py compress_documents` compresses images
+already in the system. It is deliberately hard to run by accident —
+`--dry-run` previews the saving; applying requires `--yes` (and a backup
+of the `media/` folder first). It writes the new file, repoints the
+record, *then* deletes the old file, so a failure never leaves a record
+without a file. Options: `--include-pdfs`, `--database archive`.
+Each change appears in the document's audit history.
+
+```bash
+python manage.py compress_documents --dry-run
+python manage.py compress_documents --yes
+```
+Needs a migration (`original_size`): `makemigrations` + `migrate` (+ `--database=archive`).
+
+## MFA troubleshooting & self-test
+
+### Python / Django versions (this bit people)
+| Python | Django that works |
+|---|---|
+| 3.12 | 5.0, 5.1, **5.2 LTS (recommended)** |
+| 3.13 | 5.1, **5.2 LTS** |
+| 3.14 | **5.2.8 or newer only** — Django 5.0 crashes the admin and the test client |
+
+`requirements.txt` pins `Django>=5.2.8,<5.3`, and `manage.py check` /
+`runserver` print warning `ibeitbridge.W001` on an unsupported pairing so
+it can't fail silently again. Verified here on Python 3.14.4 with Django
+5.0.14 (reproduced your exact error) and 5.2.18 (all passing). Upgrading
+an existing environment: `pip install --upgrade -r requirements.txt`.
+
+### Run the self-test first
+```bash
+python manage.py test mfa
+```
+13 tests drive the real views with a **software authenticator** (real P-256
+keys, real CBOR/COSE, real signatures, CSRF enforced like a browser) on
+*your* Python / Django / `webauthn` versions: enrolment, password→device
+second factor, passkey sign-in, replayed/cloned authenticators, wrong
+origin/challenge, duplicate registration, the Archive database. **Pass =
+the server side is fine and any remaining problem is the browser, the
+address, or the device. Fail = the failing test names the step.**
+
+What was run, honestly: Django 5.0.14 + `webauthn` 3.0.1 + Python 3.12, plus
+the real `static/js/webauthn.js` executed in Node against a live dev server
+with a virtual authenticator (9 checks, no HTTP 500s). **Not** run: Python
+3.14, a real browser, a real Windows Hello / Face ID / fingerprint prompt.
+
+### Common errors
+| What you see | Cause | Fix |
+|---|---|---|
+| "blocked … because of the web address" (`SecurityError`) | Opened via `127.0.0.1` / a LAN IP, or plain HTTP on a real domain | Use `http://localhost:PORT` or HTTPS. Browsers refuse IPs outright. |
+| "Verification failed: Unexpected client data origin…" | `WEBAUTHN_ORIGIN` is set but differs from the address bar (often the port) | **Unset it in development** — the address is auto-detected when `DEBUG` is on. Set it exactly in production. |
+| "cancelled, timed out, or not permitted" (`NotAllowedError`) | Prompt dismissed, or no Windows Hello / Face ID / fingerprint is set up | Set one up in the OS, or use *Register a security key* |
+| "No passkey for this device in the selected database" | The device was registered under the other database | Pick the same **Database** you registered under |
+| Red banner "MFA isn't set up on this database yet", or `no such table: mfa_webauthncredential` | `migrate` not run (usually `--database=archive`) | `makemigrations`, `migrate`, `migrate --database=archive` |
+| `no such column: mfa_webauthncredential.kind` (or `original_size`) | Migrations generated before those fields existed | `makemigrations` again, then `migrate` on both databases |
+| Safari shows no prompt on the verify page | Safari requires a tap for WebAuthn | Tap *Verify with Face / Fingerprint* |
+| Lost the only device | No self-service recovery yet | An admin removes the user's devices in `/admin/` → Webauthn credentials (needs the Python/Django pairing below to be right, or `/admin/` itself crashes) |
+| `AttributeError: 'super' object has no attribute 'dicts'` — in `manage.py test`, or on `/admin/` model pages | **Python 3.14 with Django < 5.2.8.** Django 5.0 doesn't support 3.14; it breaks the template engine's context copying | `pip install --upgrade "Django>=5.2.8,<5.3"`, or use Python 3.12/3.13. `manage.py check` now warns about this (`ibeitbridge.W001`) |
+
+### Testing fingerprint / Face ID from a phone (it will NOT work over `http://192.168.x.x:8000`)
+Fingerprint and Face ID live on phones, and phones are exactly where this
+fails by default: a phone opening `http://192.168.1.130:8000` is **not a
+secure context**, so the browser hides WebAuthn entirely (the page says the
+browser doesn't support it), and an IP address can never be a WebAuthn site
+ID anyway. Nothing in Django changes that. Options, easiest first:
+
+1. **Use the PC itself** — `http://localhost:8000` in Chrome/Edge on the
+   same machine. Windows Hello fingerprint/face works there with no setup.
+2. **A temporary HTTPS tunnel for phone testing** (e.g. `cloudflared tunnel
+   --url http://localhost:8000` or `ngrok http 8000`). It gives you a real
+   `https://something.example` address. Then set, in `.env`, using the
+   hostname the tunnel printed (no `https://` on the first one):
+   ```
+   WEBAUTHN_RP_ID=something.example
+   WEBAUTHN_ORIGIN=https://something.example
+   CSRF_TRUSTED_ORIGINS=https://something.example
+   ```
+   and restart. A passkey registered on one hostname only works on that
+   hostname, so re-register after the address changes. *(Not testable from
+   where this was written — it's the standard approach, not a verified one.)*
+3. **Your real deployment** — a proper domain with an HTTPS certificate in
+   front (Caddy / nginx), with the same three variables set to that domain.
+   This is the long-term answer; the phone will then work like any site.
+
+The **Troubleshooting** box on `/mfa/setup/` shows the address the browser
+is on next to the address the server expects, and warns on a mismatch —
+the single most common cause.
+
+### Bugs this testing found and fixed
+- **Archive login returned HTTP 400, and logout didn't end the session.**
+  Django rotates the session key mid-request (while the chosen database is
+  active) but saves it after the middleware cleared the choice. So the
+  session row was created in `archive` and then updated in `default` →
+  `SessionInterrupted`. On logout the delete hit the wrong database,
+  leaving the real session row valid. **Fix:** `core/db_router.py` now
+  always routes the `sessions` app to `default`. (Regression tests
+  confirmed to fail against the old router.)
+- **A missing MFA table made signing in impossible for everyone**, because
+  login checks for devices after every correct password. A missing table
+  provably means nobody enrolled, so that case now signs in normally with a
+  logged error and a staff banner. Any *other* database error still fails
+  closed — skipping MFA on a transient error would be worse.
+- **Registering the same device twice returned a 500** (unique constraint);
+  now a clean 400, including when a second account tries to claim it.
+- **Address mismatches** were the most likely real-world failure and gave
+  only an opaque browser error; see the troubleshooting box and the
+  auto-detection in `DEBUG` (never from the `Host` header otherwise).
+- `webauthn` is pinned `>=2.0,<4.0` (pip was resolving a major version
+  newer than the code was written for; 3.x was verified to work).
+
+## Database switcher (at login)
+
+The login form has a "Database" choice — this selects a genuinely
+**separate database connection** (its own tables, its own users,
+everything), not a filter within one shared database like the
+Resolutions year-switcher. Two aliases ship by default: `default`
+(Production) and `archive` (Archive / Training) — add more in
+`settings.py`'s `DATABASES` + `DATABASE_CHOICES` the same way.
+
+**How the routing actually works** (the timing is the subtle part):
+Django's login form calls `authenticate()` *during form validation*,
+which happens before `form_valid()` ever runs — so the chosen database
+has to be active **before** validation, not after, since the account
+being logged into might only exist in one of the databases. See:
+- `core/db_router.py` — a `DATABASE_ROUTERS` entry reading a
+  thread-local alias
+- `core/middleware.py::DatabaseSwitchMiddleware` — sets that
+  thread-local from the session on every request after login
+- `accounts/views.py::BrandedLoginView.post()` — sets it from the raw
+  POST data *before* calling `super().post()`, then `form_valid()`
+  persists the choice to the session
+
+A **🗄️ badge** appears in the topbar whenever you're on a non-default
+database, so it's never ambiguous which one you're in.
+
+**Setup for a working second database** — `archive` needs its own
+migrations run against it:
+```bash
+python manage.py migrate --database=archive
+```
+Both databases share the exact same schema — `archive` is a full
+parallel copy of the structure, not a different set of tables.
+
+## Audit trail (django-simple-history)
+
+`Document`, `Meeting`, and `Resolution` track every change — who
+changed it, when, and what — via `django-simple-history`. Previously
+listed as "in requirements, unused"; now actually wired in:
+`simple_history` in `INSTALLED_APPS`, `HistoryRequestMiddleware` in
+`MIDDLEWARE` (captures `history_user` automatically from the request),
+`HistoricalRecords()` on all three models, and `SimpleHistoryAdmin` on
+their Django admin registrations (built-in history view at `/admin/`).
+
+For the main app, Resolutions get a dedicated **"View Change History"**
+page (`/board-meetings/resolutions/<id>/history/`) — a plain timeline
+of every save, who did it, and the status at that point.
+
+**Needs a migration** — `HistoricalRecords()` creates a new
+`Historical<ModelName>` table per model:
+```bash
+python manage.py makemigrations
+python manage.py migrate
+```
+
+## PDF export for Resolutions (WeasyPrint)
+
+Resolutions can now be downloaded as an official PDF
+(`/board-meetings/resolutions/<id>/pdf/`): title, full WHEREAS/
+THEREFORE clauses, meeting/committee context, vote tally, status. This
+is a plain download, not subject to the documents module's no-download
+policy — that covers uploaded records; this is a generated export of
+data already live in the system.
+
+**Needs system libraries**, not just the Python package — WeasyPrint
+depends on Pango/Cairo/GDK-PixBuf:
+```bash
+pip install weasyprint
+# Linux: apt install libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf2.0-0
+# macOS: brew install pango
+# Windows: https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#windows
+```
+If those aren't installed, the download button shows a clear error
+message rather than a silent 500 (import wrapped in try/except).
 
 ## Rebranding
 

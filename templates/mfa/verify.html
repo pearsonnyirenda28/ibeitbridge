@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:420px;margin:2rem auto;text-align:center;">
+    <img src="/static/img/logo.png" alt="{{ BRAND_COUNCIL }} crest" style="height:90px;width:auto;margin-bottom:0.75rem;">
+    <h2>Verify it's you</h2>
+    <p style="color:var(--text-secondary);">
+        Your password was correct. As a second step, confirm with the face, fingerprint, Windows Hello
+        or security key you registered.
+    </p>
+    <button type="button" id="verifyBtn" class="btn btn-primary" style="width:100%;">👤 Verify with Face / Fingerprint</button>
+    <p id="verifyStatus" style="margin-top:0.75rem;font-size:0.88rem;"></p>
+    <p style="margin-top:1rem;font-size:0.82rem;">
+        <a href="{% url 'accounts:login' %}">&larr; Cancel and start over</a>
+    </p>
+</div>
+
+<script src="/static/js/webauthn.js"></script>
+<script>
+(function () {
+    const H = window.WebAuthnHelpers;
+    const btn = document.getElementById('verifyBtn');
+    const status = document.getElementById('verifyStatus');
+
+    async function verify(auto) {
+        if (!H || !H.supported()) {
+            status.textContent = 'This browser (or connection — must be localhost or HTTPS) does not support WebAuthn.';
+            return;
+        }
+        status.textContent = 'Waiting for your device…';
+        btn.disabled = true;
+        try {
+            const result = await H.assert('{% url "mfa:authenticate_begin" %}', '{% url "mfa:authenticate_complete" %}');
+            if (result.ok) {
+                status.textContent = 'Verified ✓';
+                window.location.href = result.redirect || '/dashboard/';
+                return;
+            }
+            status.textContent = 'Verification failed: ' + (result.error || 'unknown error');
+        } catch (err) {
+            // Safari refuses to show the prompt unless the person tapped something, so the
+            // automatic attempt on page load can fail there -- that's not an error, just a cue.
+            status.textContent = (auto && err && err.name === 'NotAllowedError')
+                ? 'Tap the button above to continue.' : H.explain(err);
+        }
+        btn.disabled = false;
+    }
+
+    btn.addEventListener('click', function () { verify(false); });
+    verify(true);   // prompt straight away -- one less click in the common case
+})();
+</script>
+{% endblock %}

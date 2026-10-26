@@ -13,5 +13,45 @@
         {{ form.as_p }}
         <button type="submit" class="btn btn-primary" style="width:100%;">Log in</button>
     </form>
+
+    <div class="divider-or">or</div>
+
+    <button type="button" id="passkeyBtn" class="btn" style="width:100%;">👤 Sign in with Face / Fingerprint</button>
+    <p id="passkeyStatus" style="margin-top:0.6rem;font-size:0.82rem;color:var(--text-secondary);"></p>
+    <p style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0;">
+        First time? Log in with your password, then add your face or fingerprint under
+        <strong>Menu &rarr; Security (MFA)</strong>.
+    </p>
 </div>
+
+<script src="/static/js/webauthn.js"></script>
+<script>
+(function () {
+    const H = window.WebAuthnHelpers;
+    const btn = document.getElementById('passkeyBtn');
+    const status = document.getElementById('passkeyStatus');
+    if (!H || !H.supported()) { btn.style.display = 'none'; return; }
+
+    btn.addEventListener('click', async function () {
+        const dbSelect = document.querySelector('select[name="database"]');
+        status.textContent = 'Waiting for your device…';
+        btn.disabled = true;
+        try {
+            const result = await H.assert(
+                '{% url "mfa:passkey_begin" %}', '{% url "mfa:passkey_complete" %}',
+                { database: dbSelect ? dbSelect.value : 'default' }
+            );
+            if (result.ok) {
+                status.textContent = 'Verified ✓';
+                window.location.href = result.redirect || '/dashboard/';
+                return;
+            }
+            status.textContent = 'Sign-in failed: ' + (result.error || 'unknown error');
+        } catch (err) {
+            status.textContent = H.explain(err);
+        }
+        btn.disabled = false;
+    });
+})();
+</script>
 {% endblock %}

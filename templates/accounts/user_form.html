@@ -4,6 +4,17 @@
     <h2>
         {% if mode == "create" %}Create New User{% else %}Edit User: {{ target_user.username }}{% endif %}
     </h2>
+    {% if mode == "create" %}
+    <div class="alert" style="font-size:0.85rem;">
+        <strong>Password policy:</strong>
+        <ul style="margin:0.4rem 0 0 1.1rem;padding:0;">
+            <li>At least 8 characters</li>
+            <li>Can't be too similar to the username, name, or email</li>
+            <li>Can't be a commonly used password</li>
+            <li>Can't be entirely numeric</li>
+        </ul>
+    </div>
+    {% endif %}
     <form method="post">
         {% csrf_token %}
         {{ form.as_p }}

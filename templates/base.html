@@ -69,6 +69,7 @@
                     🔔 Notifications
                     {% if UNREAD_NOTIFICATIONS %}<span class="badge">{{ UNREAD_NOTIFICATIONS }}</span>{% endif %}
                 </a>
+                <a href="{% url 'mfa:setup' %}" role="menuitem" class="nav-item {% if '/mfa/' in request.path %}active{% endif %}">🔐 Security (MFA)</a>
                 {% if user.is_superuser %}
                 <div role="separator" class="dropdown-section-label">Administration</div>
                 <a href="{% url 'accounts:user_list' %}" role="menuitem" class="nav-item {% if '/accounts/users/' in request.path %}active{% endif %}">👥 Manage Users</a>
@@ -140,6 +141,21 @@
     {% endif %}
 
     <main class="content">
+        {% if MFA_TABLE_MISSING %}
+        <div class="alert alert-error">
+            <strong>Multi-factor authentication isn't set up on this database yet.</strong>
+            Run <code>python manage.py migrate</code> (and <code>migrate --database=archive</code> for the
+            Archive database), then restart. Until then, signing in works without a second step.
+        </div>
+        {% endif %}
+        {% if MFA_REMINDER %}
+        <div class="alert" style="border-color:rgba(199,154,79,0.5);background:rgba(217,178,106,0.14);">
+            <strong>🔐 Multi-factor authentication is expected for your account.</strong>
+            Your role has elevated access, and no fingerprint / Face ID / security key is
+            registered yet.
+            <a href="{% url 'mfa:setup' %}">Set one up now &rarr;</a>
+        </div>
+        {% endif %}
         {% if messages %}
             {% for message in messages %}
                 <div class="alert alert-{{ message.tags }}">{{ message }}</div>
@@ -315,7 +331,11 @@
             });
 
             poll();
-            setInterval(poll, 20000);
+            // Don't poll while the tab is hidden -- an open-but-backgrounded
+            // tab would otherwise hit the server 3x/minute for nothing.
+            // Poll immediately when the tab becomes visible again.
+            setInterval(function () { if (!document.hidden) poll(); }, 20000);
+            document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
         })();
     </script>
     {% endif %}
@@ -328,11 +348,20 @@
                 box.className = 'predictive-suggestions';
                 textarea.insertAdjacentElement('afterend', box);
 
-                function currentLinePrefix() {
+                function sentenceStart() {
+                    // Remembered phrases begin at the start of a SENTENCE, so
+                    // match against the current sentence (after the last . ! ?
+                    // on this line), not the whole line.
                     const value = textarea.value;
                     const cursor = textarea.selectionStart;
-                    const lastNewline = value.lastIndexOf('\n', cursor - 1);
-                    return value.slice(lastNewline + 1, cursor);
+                    const lineStart = value.lastIndexOf('\n', cursor - 1) + 1;
+                    const before = value.slice(lineStart, cursor);
+                    const m = before.match(/^[\s\S]*[.!?]\s+/);
+                    return lineStart + (m ? m[0].length : 0);
+                }
+
+                function currentLinePrefix() {
+                    return textarea.value.slice(sentenceStart(), textarea.selectionStart);
                 }
 
                 function clearSuggestions() {
@@ -343,11 +372,9 @@
                 function applySuggestion(suggestion) {
                     const value = textarea.value;
                     const cursor = textarea.selectionStart;
-                    const lastNewline = value.lastIndexOf('\n', cursor - 1);
-                    const before = value.slice(0, lastNewline + 1);
-                    const after = value.slice(cursor);
-                    textarea.value = before + suggestion + after;
-                    const newCursor = (before + suggestion).length;
+                    const start = sentenceStart();
+                    textarea.value = value.slice(0, start) + suggestion + value.slice(cursor);
+                    const newCursor = start + suggestion.length;
                     textarea.setSelectionRange(newCursor, newCursor);
                     textarea.focus();
                     clearSuggestions();
@@ -388,6 +415,37 @@
             }
 
             document.querySelectorAll('textarea[data-predictive="true"]').forEach(attachPredictiveText);
+        })();
+    </script>
+
+    <script>
+        // Show/hide password toggle -- enhances every <input type="password">
+        // on any page automatically (login, user create/edit, anywhere else).
+        // The eye sits INSIDE the field, on its right edge.
+        (function () {
+            const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+            const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+            document.querySelectorAll('input[type="password"]').forEach(function (input) {
+                if (input.closest('.password-field')) return;
+                const wrap = document.createElement('div');
+                wrap.className = 'password-field';
+                input.parentNode.insertBefore(wrap, input);
+                wrap.appendChild(input);
+
+                const toggle = document.createElement('button');
+                toggle.type = 'button';
+                toggle.className = 'password-toggle';
+                toggle.setAttribute('aria-label', 'Show password');
+                toggle.innerHTML = EYE;
+                wrap.appendChild(toggle);
+
+                toggle.addEventListener('click', function () {
+                    const showing = input.type === 'text';
+                    input.type = showing ? 'password' : 'text';
+                    toggle.innerHTML = showing ? EYE : EYE_OFF;
+                    toggle.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+                });
+            });
         })();
     </script>
 
@@ -440,9 +498,22 @@
             // Genuine user interaction only — deliberately NOT tied to the
             // notification poller above, or a forgotten-but-open tab
             // would never time out.
+            // Real activity also needs to reach the SERVER now: background
+            // polling no longer extends the server-side session (see
+            // SlidingSessionMiddleware), so someone reading a long page with
+            // the mouse moving -- but making no requests -- would otherwise
+            // find their session expired on the next click. Throttled to
+            // one lightweight ping per 10 minutes of genuine activity.
+            let lastPing = Date.now();
             ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll'].forEach(function (evt) {
                 document.addEventListener(evt, function () {
-                    if (modal.style.display === 'none') resetTimers();
+                    if (modal.style.display === 'none') {
+                        resetTimers();
+                        if (Date.now() - lastPing > 10 * 60 * 1000) {
+                            lastPing = Date.now();
+                            fetch('/session-ping/').catch(function () {});
+                        }
+                    }
                 }, { passive: true });
             });
 

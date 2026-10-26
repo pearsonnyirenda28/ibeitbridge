@@ -1,4 +1,5 @@
 from django.contrib import admin
+from simple_history.admin import SimpleHistoryAdmin
 from .models import Document, DocumentCategory
 
 
@@ -8,7 +9,7 @@ class DocumentCategoryAdmin(admin.ModelAdmin):
 
 
 @admin.register(Document)
-class DocumentAdmin(admin.ModelAdmin):
+class DocumentAdmin(SimpleHistoryAdmin):
     list_display = ("title", "department", "category", "ocr_status", "is_confidential", "version", "created_at")
     list_filter = ("department", "category", "ocr_status", "is_confidential")
     search_fields = ("title", "description")

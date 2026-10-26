@@ -11,7 +11,7 @@ User = get_user_model()
 
 @login_required
 def meeting_list(request):
-    meetings = Meeting.objects.all()
+    meetings = Meeting.objects.select_related("chairperson").prefetch_related("attendees")
     # Precomputed here (not in the template, which can't call methods with
     # arguments) so the list can show a quick-join button without a click
     # into the detail page first.
@@ -178,6 +178,47 @@ def resolution_create(request):
 def resolution_detail(request, pk):
     resolution = get_object_or_404(Resolution, pk=pk)
     return render(request, "board_meetings/resolution_detail.html", {"resolution": resolution})
+
+
+@login_required
+def resolution_history(request, pk):
+    """Read-only audit trail -- who changed what, and when. Powered by
+    django-simple-history's automatic HistoricalRecords tracking (see
+    Resolution.history in models.py); this view just renders it."""
+    resolution = get_object_or_404(Resolution, pk=pk)
+    history_records = resolution.history.all().order_by("-history_date")
+    return render(request, "board_meetings/resolution_history.html", {
+        "resolution": resolution, "history_records": history_records,
+    })
+
+
+@login_required
+def resolution_pdf(request, pk):
+    """Generates an official PDF of the resolution -- title, WHEREAS/
+    THEREFORE clauses, meeting/committee context, vote tally, status.
+    This is a plain download (not subject to the documents module's
+    no-download policy, which applies to uploaded records, not
+    generated official exports of data already in the system)."""
+    resolution = get_object_or_404(Resolution, pk=pk)
+    try:
+        from weasyprint import HTML
+    except ImportError:
+        messages.error(
+            request,
+            "PDF export requires 'weasyprint' -- run: pip install weasyprint "
+            "(also needs system libraries: see weasyprint.org/install)",
+        )
+        return redirect("board_meetings:resolution_detail", pk=pk)
+
+    from django.template.loader import render_to_string
+    html_string = render_to_string("board_meetings/resolution_pdf.html", {"resolution": resolution})
+
+    from django.http import HttpResponse
+    pdf_bytes = HTML(string=html_string).write_pdf()
+    response = HttpResponse(pdf_bytes, content_type="application/pdf")
+    filename = f"{resolution.number} - {resolution.title[:40]}.pdf"
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
 
 
 def _can_run(user, meeting):

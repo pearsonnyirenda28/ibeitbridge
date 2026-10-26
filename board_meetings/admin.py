@@ -1,4 +1,5 @@
 from django.contrib import admin
+from simple_history.admin import SimpleHistoryAdmin
 from .models import Committee, Meeting, AgendaItem, Resolution, Vote, MeetingAttendance
 
 
@@ -13,7 +14,7 @@ class AttendanceInline(admin.TabularInline):
 
 
 @admin.register(Meeting)
-class MeetingAdmin(admin.ModelAdmin):
+class MeetingAdmin(SimpleHistoryAdmin):
     list_display = ("title", "meeting_type", "scheduled_date", "chairperson", "status", "is_virtual")
     list_filter = ("meeting_type", "status", "committee", "is_virtual")
     inlines = [AgendaItemInline, AttendanceInline]
@@ -31,7 +32,7 @@ class VoteInline(admin.TabularInline):
 
 
 @admin.register(Resolution)
-class ResolutionAdmin(admin.ModelAdmin):
+class ResolutionAdmin(SimpleHistoryAdmin):
     list_display = (
         "number", "title", "resolution_type", "status",
         "meeting", "department", "date_proposed", "requires_ministry_approval",

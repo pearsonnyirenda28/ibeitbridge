@@ -8,7 +8,7 @@
 <table style="overflow:visible;">
 <tr>
     <th>Username</th><th>Name</th><th>Department</th><th>Roles</th>
-    <th>Staff</th><th>Superuser</th><th>Active</th><th></th>
+    <th>Staff</th><th>Superuser</th><th>Active</th><th>MFA</th><th></th>
 </tr>
 {% for u in users %}
 <tr>
@@ -19,6 +19,7 @@
     <td>{% if u.is_staff %}Yes{% else %}No{% endif %}</td>
     <td>{% if u.is_superuser %}Yes{% else %}No{% endif %}</td>
     <td>{% if u.is_active %}Yes{% else %}No{% endif %}</td>
+    <td>{% if u.mfa_count %}<span class="badge">Enrolled</span>{% elif u.is_staff or u.is_superuser %}<span class="badge db-indicator">Missing</span>{% else %}&mdash;{% endif %}</td>
     <td>
         <div class="notif-bell-wrap row-actions">
             <button type="button" class="btn row-actions-btn" aria-expanded="false">⋮</button>
@@ -31,7 +32,7 @@
         </div>
     </td>
 </tr>
-{% empty %}<tr><td colspan="8">No users yet.</td></tr>{% endfor %}
+{% empty %}<tr><td colspan="9">No users yet.</td></tr>{% endfor %}
 </table>
 
 <script>

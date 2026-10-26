@@ -1,7 +1,9 @@
-Django>=5.0,<5.1
+# Django 5.2 is the LTS line and the first with Python 3.14 support (from 5.2.8).
+# 5.0 is end-of-life and BREAKS on Python 3.14 (admin pages + test client crash).
+Django>=5.2.8,<5.3
 psycopg2-binary>=2.9        # PostgreSQL driver (recommended for production)
 django-guardian>=2.4        # object-level permissions (confidential documents)
-django-simple-history>=3.5  # audit trail on Resolutions, Documents, Workflows
+django-simple-history>=3.8  # audit trail on Resolutions, Documents, Workflows
 celery>=5.3                 # async task queue (AI/OCR processing, notification dispatch)
 redis>=5.0                   # celery broker
 google-genai>=1.0            # Google Gen AI SDK (Interactions API) — used for OCR/document intelligence
@@ -14,3 +16,5 @@ WeasyPrint>=61               # PDF generation for resolutions/minutes
 python-decouple>=3.8         # cleaner environment variable management
 gunicorn>=21.2               # production WSGI server
 whitenoise>=6.6               # static file serving in production
+webauthn>=2.0,<4.0               # WebAuthn / FIDO2 biometric + security-key MFA (py_webauthn)
+pypdf>=4.0                  # optional: lossless PDF pass, only used when COMPRESS_PDFS=True

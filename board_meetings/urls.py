@@ -19,4 +19,6 @@ urlpatterns = [
     path("resolutions/", views.resolution_list, name="resolution_list"),
     path("resolutions/new/", views.resolution_create, name="resolution_create"),
     path("resolutions/<uuid:pk>/", views.resolution_detail, name="resolution_detail"),
+    path("resolutions/<uuid:pk>/history/", views.resolution_history, name="resolution_history"),
+    path("resolutions/<uuid:pk>/pdf/", views.resolution_pdf, name="resolution_pdf"),
 ]

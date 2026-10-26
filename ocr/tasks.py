@@ -111,3 +111,41 @@ def _run_gemini_ocr(document):
         extracted_text, summary = full_text, ""
 
     return extracted_text.strip(), summary.strip()
+
+
+def process_document_ocr_async(document_pk):
+    """Run OCR in a background thread so the upload request returns at
+    once instead of blocking on the Gemini round-trip.
+
+    Two things that are easy to get wrong here:
+      * The database switcher keeps the chosen database in a THREAD-LOCAL,
+        which a new thread does not inherit -- without carrying it across,
+        the job would read/write the *default* database even if the
+        document lives in Archive.
+      * Django DB connections are per-thread, so the worker must close its
+        own when done or they leak.
+
+    A thread is a stop-gap: a server restart mid-OCR loses that job (the
+    document stays "processing"). Celery would fix that properly.
+    """
+    import threading
+    from django.db import connections, transaction
+    from core.db_router import get_current_db_alias, set_current_db_alias, clear_current_db_alias
+
+    alias = get_current_db_alias()
+
+    def _run():
+        set_current_db_alias(alias)
+        try:
+            from documents.models import Document
+            process_document_ocr(Document.objects.get(pk=document_pk))
+        except Exception:
+            logger.exception("Background OCR crashed for document %s", document_pk)
+        finally:
+            clear_current_db_alias()
+            connections.close_all()
+
+    transaction.on_commit(
+        lambda: threading.Thread(target=_run, name=f"ocr-{document_pk}", daemon=True).start(),
+        using=alias,
+    )

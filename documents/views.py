@@ -48,8 +48,18 @@ def document_detail(request, pk):
     document = get_object_or_404(Document, pk=pk)
     if not _visible_to(request.user, document):
         raise Http404("Document not found.")
+    from datetime import timedelta
+    from django.utils import timezone
+    # Auto-refresh while background OCR is running -- but only for a few
+    # minutes after upload, so a job lost to a server restart (stuck on
+    # "processing") doesn't make the page reload itself forever.
+    ocr_in_progress = (
+        document.ocr_status in ("pending", "processing")
+        and timezone.now() - document.created_at < timedelta(minutes=5)
+    )
     return render(request, "documents/detail.html", {
         "document": document, "is_previewable": _is_previewable(document),
+        "ocr_in_progress": ocr_in_progress,
     })
 
 
@@ -98,13 +108,29 @@ def document_upload(request):
             document.content_hash = form.cleaned_data["content_hash"]
             if not request.user.is_staff and request.user.department:
                 document.department = request.user.department
+
+            # Compress BEFORE the file is written to storage. Failure to compress
+            # never blocks an upload -- compress_upload returns None and the
+            # original is stored as-is. The duplicate-detection hash was already
+            # taken from the original bytes in the form's clean_file().
+            from .compression import compress_upload
+            original = form.cleaned_data["file"]
+            if not form.cleaned_data.get("keep_original"):
+                compressed, _ = compress_upload(original)
+                if compressed is not None:
+                    document.file = compressed
+            document.original_size = original.size
             document.save()
 
             # Trigger AI/OCR extraction (Google AI Studio / Gemini). Runs
             # synchronously for now — see ocr/tasks.py and the README's
             # "Enable Celery + Redis" section to move this off-request.
-            from ocr.tasks import process_document_ocr
-            process_document_ocr(document)
+            from django.conf import settings as dj_settings
+            from ocr.tasks import process_document_ocr, process_document_ocr_async
+            if getattr(dj_settings, "OCR_ASYNC", True):
+                process_document_ocr_async(document.pk)   # returns immediately
+            else:
+                process_document_ocr(document)
 
             from notifications.services import notify
             head = document.department.head_of_department
@@ -117,6 +143,12 @@ def document_upload(request):
 
             if document.ocr_status == "completed":
                 messages.success(request, f"'{document.title}' uploaded and processed by AI/OCR.")
+            elif document.ocr_status in ("pending", "processing"):
+                messages.success(
+                    request,
+                    f"'{document.title}' uploaded. AI/OCR is running in the background — "
+                    "open the document in a few seconds to see the extracted text.",
+                )
             elif document.ocr_status == "failed":
                 messages.warning(
                     request,

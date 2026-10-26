@@ -48,13 +48,18 @@ INSTALLED_APPS = [
     "workflows",
     "board_meetings",
     "notifications",
+    "simple_history",
+    "mfa",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "core.middleware.SelectiveGZipMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "core.middleware.DatabaseSwitchMiddleware",
+    "core.middleware.SlidingSessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "simple_history.middleware.HistoryRequestMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -96,6 +101,11 @@ DATABASES = {
         "PASSWORD": os.environ.get("DB_PASSWORD", ""),
         "HOST": os.environ.get("DB_HOST", ""),
         "PORT": os.environ.get("DB_PORT", ""),
+        # 0 = close the connection after every request (Django's default,
+        # and the right choice for SQLite / `runserver`). On PostgreSQL in
+        # production set DB_CONN_MAX_AGE=60 to reuse connections and skip
+        # the per-request connect cost.
+        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "0")),
     },
     "archive": {
         "ENGINE": os.environ.get("ARCHIVE_DB_ENGINE", "django.db.backends.sqlite3"),
@@ -121,6 +131,44 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+# ---------------------------------------------------------------------------
+# WebAuthn (biometric / security-key MFA)
+#
+# WebAuthn only works over `localhost` or genuine HTTPS -- a browser
+# security requirement, not something this code can work around. The
+# defaults below are for local development only. Once deployed, set
+# WEBAUTHN_RP_ID to the real domain (e.g. "ibeitbridge.example.org", no
+# scheme, no port) and WEBAUTHN_ORIGIN to the real https:// URL -- if
+# these don't exactly match what the browser sees, every registration
+# and authentication attempt fails.
+# ---------------------------------------------------------------------------
+# Leave BOTH of these unset in development: with DEBUG on, the site address
+# is detected from the request, so any port works (http://localhost:8001 etc).
+# They MUST be set explicitly in production (and never auto-detected from a
+# Host header there). Note 127.0.0.1 / LAN IPs can never work -- browsers
+# only allow WebAuthn on `localhost` or real HTTPS domains.
+WEBAUTHN_RP_ID = os.environ.get("WEBAUTHN_RP_ID", "")
+WEBAUTHN_RP_NAME = os.environ.get("WEBAUTHN_RP_NAME", BRAND_SHORT_NAME)
+WEBAUTHN_ORIGIN = os.environ.get("WEBAUTHN_ORIGIN", "")
+
+# Needed when the site is reached through an HTTPS front door that terminates TLS
+# in front of Django (a tunnel, Caddy, nginx): Django then sees plain HTTP and would
+# reject POSTs as cross-origin. Comma-separated, scheme included, e.g.
+#   CSRF_TRUSTED_ORIGINS=https://ibeitbridge.example.org
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
+
+# ---------------------------------------------------------------------------
+# MFA policy -- who is expected to enroll a security device.
+#
+# Deliberately a SOFT policy (a persistent reminder banner + visibility
+# in Manage Users for admins to follow up), not a hard technical block
+# on login. A hard block risks locking someone out entirely if their
+# authenticator becomes unavailable, with no recovery path built here --
+# that's a real risk for a small council IT team to take on without a
+# tested account-recovery process in place first.
+# ---------------------------------------------------------------------------
+MFA_REQUIRED_FOR_STAFF = os.environ.get("MFA_REQUIRED_FOR_STAFF", "True") == "True"
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Africa/Harare"
@@ -164,7 +212,14 @@ LOGOUT_REDIRECT_URL = "accounts:login"
 # ---------------------------------------------------------------------------
 SESSION_TIMEOUT_SECONDS = int(os.environ.get("SESSION_TIMEOUT_SECONDS", 1800))  # 30 minutes
 SESSION_COOKIE_AGE = SESSION_TIMEOUT_SECONDS
-SESSION_SAVE_EVERY_REQUEST = True
+# Was True -- which wrote the session to the database on EVERY request,
+# including the notification bell's background poll (every 20s per open
+# tab) and, worse, meant that polling silently kept the server-side
+# session alive forever, defeating the idle timeout it was meant to back
+# up. core.middleware.SlidingSessionMiddleware now extends the session
+# only on real (non-polling) requests, so activity still slides the
+# expiry but background polling neither writes nor extends anything.
+SESSION_SAVE_EVERY_REQUEST = False
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 
 # ---------------------------------------------------------------------------
@@ -187,6 +242,20 @@ GOOGLE_AI_API_KEY = os.environ.get("GOOGLE_AI_API_KEY", "")
 # https://ai.google.dev/gemini-api/docs/models if this ever needs updating
 # again — Google has changed this more than once.
 GOOGLE_AI_MODEL = os.environ.get("GOOGLE_AI_MODEL", "gemini-3.5-flash")
+# Run AI/OCR in a background thread so uploads return immediately instead
+# of blocking on the Gemini round-trip. Set OCR_ASYNC=False to fall back
+# to the old synchronous behaviour. (Threads are a stop-gap, not a
+# substitute for Celery -- a restart mid-OCR loses that job.)
+OCR_ASYNC = os.environ.get("OCR_ASYNC", "True") == "True"
+
+# File compression on upload (see documents/compression.py for the reasoning).
+# Images: downscaled to COMPRESS_IMAGE_MAX_DIM px on the long side and
+# re-encoded in the same format. PDFs are OFF by default because rewriting a
+# PDF -- even losslessly -- breaks any digital signature.
+COMPRESS_UPLOADS = os.environ.get("COMPRESS_UPLOADS", "True") == "True"
+COMPRESS_IMAGE_MAX_DIM = int(os.environ.get("COMPRESS_IMAGE_MAX_DIM", "2600"))
+COMPRESS_JPEG_QUALITY = int(os.environ.get("COMPRESS_JPEG_QUALITY", "85"))
+COMPRESS_PDFS = os.environ.get("COMPRESS_PDFS", "False") == "True"
 
 # ---------------------------------------------------------------------------
 # Video conferencing — Jitsi Meet

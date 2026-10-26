@@ -2,6 +2,7 @@ import secrets
 from django.db import models
 from django.utils import timezone
 from core.models import TimeStampedModel
+from simple_history.models import HistoricalRecords
 
 
 class Committee(models.Model):
@@ -78,9 +79,11 @@ class Meeting(TimeStampedModel):
     minutes_finalized = models.BooleanField(
         default=False, help_text="Once ticked, the minutes are considered final and ready for export/distribution"
     )
+    history = HistoricalRecords()
 
     class Meta:
         ordering = ["-scheduled_date"]
+        indexes = [models.Index(fields=["scheduled_date"]), models.Index(fields=["status"])]
 
     def __str__(self):
         return f"{self.title} ({self.scheduled_date:%Y-%m-%d})"
@@ -102,9 +105,11 @@ class Meeting(TimeStampedModel):
         set, in which case any authenticated system user may join."""
         if user.is_staff or user.id == self.chairperson_id:
             return True
-        if not self.attendees.exists():
-            return True
-        return self.attendees.filter(id=user.id).exists()
+        # .all() (not .exists()/.filter()) so a prefetch_related("attendees")
+        # on the queryset is actually used -- the meetings list calls this
+        # once per meeting and was issuing 2 extra queries each time.
+        attendee_ids = {a.id for a in self.attendees.all()}
+        return not attendee_ids or user.id in attendee_ids
 
     def has_chair_privileges(self, user):
         """Chairperson, any designated co-chair/vice-chair, or staff —
@@ -249,9 +254,11 @@ class Resolution(TimeStampedModel):
     attached_document = models.ForeignKey(
         "documents.Document", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
+    history = HistoricalRecords()
 
     class Meta:
         ordering = ["-date_proposed"]
+        indexes = [models.Index(fields=["date_proposed"]), models.Index(fields=["status"])]
 
     def save(self, *args, **kwargs):
         if not self.number:

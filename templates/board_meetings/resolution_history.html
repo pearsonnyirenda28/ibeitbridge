@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:760px;">
+    <h1>Change History: {{ resolution.number }}</h1>
+    <p style="color:var(--text-secondary);">{{ resolution.title }}</p>
+
+    <table>
+        <tr><th>When</th><th>Changed By</th><th>Status</th><th>Change Type</th></tr>
+        {% for record in history_records %}
+        <tr>
+            <td>{{ record.history_date|date:"Y-m-d H:i" }}</td>
+            <td>{{ record.history_user|default:"System" }}</td>
+            <td><span class="badge">{{ record.get_status_display }}</span></td>
+            <td>
+                {% if record.history_type == "+" %}Created
+                {% elif record.history_type == "~" %}Modified
+                {% elif record.history_type == "-" %}Deleted
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4">No history recorded yet.</td></tr>
+        {% endfor %}
+    </table>
+
+    <p style="margin-top:1.5rem;">
+        <a href="{% url 'board_meetings:resolution_detail' resolution.pk %}">&larr; Back to Resolution</a>
+    </p>
+</div>
+{% endblock %}

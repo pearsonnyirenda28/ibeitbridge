@@ -12,6 +12,7 @@ urlpatterns = [
     path("workflows/", include("workflows.urls")),
     path("board-meetings/", include("board_meetings.urls")),
     path("notifications/", include("notifications.urls")),
+    path("mfa/", include("mfa.urls")),
 ]
 
 if settings.DEBUG:

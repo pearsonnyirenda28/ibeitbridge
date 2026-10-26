@@ -4,6 +4,16 @@ from .models import Document, DocumentCategory
 
 
 class DocumentUploadForm(forms.ModelForm):
+    # Not a model field -- just an instruction to the upload view.
+    keep_original = forms.BooleanField(
+        required=False,
+        label="Keep original quality (don't compress)",
+        help_text=(
+            "Photos and scans are normally resized (max 2600 px) and recompressed to save storage. "
+            "Tick this for anything where the exact original file must be preserved."
+        ),
+    )
+
     class Meta:
         model = Document
         fields = ["title", "file", "category", "department", "description", "is_confidential"]

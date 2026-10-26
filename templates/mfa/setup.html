@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:680px;">
+    <h1>Security &amp; Multi-Factor Authentication</h1>
+    <p style="color:var(--text-secondary);">
+        Register this device's <strong>face or fingerprint</strong> (or a hardware security key) so you can
+        sign in with a touch or a glance &mdash; either as a second step after your password, or on its own
+        with the <em>Sign in with Face / Fingerprint</em> button on the login page.
+    </p>
+
+    <div class="alert" style="font-size:0.85rem;">
+        <strong>What actually happens:</strong> your browser can't see or capture your face or fingerprint, and
+        neither can this system. Your <em>device</em> checks you locally and only tells us &ldquo;verified&rdquo;.
+        We store a public key and a counter &mdash; never any biometric data. Which biometric is used
+        (face or fingerprint) is decided by your device's own settings (Windows Hello, Face ID, Touch ID, etc.),
+        not by this page. Needs <code>localhost</code> or HTTPS.
+    </div>
+
+    <h3>Registered devices</h3>
+    <table style="overflow:visible;">
+        <tr><th>Device</th><th>Type</th><th>Added</th><th>Last used</th><th></th></tr>
+        {% for c in credentials %}
+        <tr>
+            <td>{{ c.label }}</td>
+            <td>{{ c.get_kind_display }}</td>
+            <td>{{ c.created_at|date:"Y-m-d" }}</td>
+            <td>{{ c.last_used_at|date:"Y-m-d H:i"|default:"Never" }}</td>
+            <td>
+                <form method="post" action="{% url 'mfa:remove_credential' c.pk %}"
+                      onsubmit="return confirm('Remove this device? You will no longer be able to use it to sign in.');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger" style="padding:0.3rem 0.7rem;">Remove</button>
+                </form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">No devices registered yet.</td></tr>
+        {% endfor %}
+    </table>
+
+    <h3 style="margin-top:1.5rem;">Add a device</h3>
+    <label for="deviceLabel">Give it a name (e.g. &ldquo;Office laptop &mdash; Windows Hello&rdquo;)</label>
+    <input type="text" id="deviceLabel" placeholder="My laptop" maxlength="100">
+
+    <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.9rem;">
+        <button type="button" id="regPlatform" class="btn btn-primary">👤 Register Face / Fingerprint (this device)</button>
+        <button type="button" id="regKey" class="btn">🔑 Register a security key (USB / NFC)</button>
+    </div>
+    <p id="platformNote" style="margin-top:0.6rem;font-size:0.82rem;color:var(--text-secondary);"></p>
+    <p id="mfaStatus" style="margin-top:0.5rem;font-size:0.88rem;"></p>
+
+    <details style="margin-top:1rem;font-size:0.82rem;color:var(--text-secondary);">
+        <summary style="cursor:pointer;">Troubleshooting</summary>
+        <p style="margin:0.6rem 0 0.2rem;">
+            This page's address: <code id="diagHere">…</code><br>
+            The server expects: <code>{{ expected_origin }}</code> (site ID <code>{{ rp_id }}</code>)
+        </p>
+        <p id="diagWarn" style="color:var(--danger-deep);margin:0.3rem 0;"></p>
+        <ul style="margin:0.4rem 0 0 1.1rem;padding:0;">
+            <li>Use <code>http://localhost:PORT</code> — not <code>127.0.0.1</code> or a network IP. Browsers refuse those.</li>
+            <li>On a real domain it must be <strong>HTTPS</strong>, and <code>WEBAUTHN_RP_ID</code> / <code>WEBAUTHN_ORIGIN</code> must match it exactly.</li>
+            <li>"Not permitted / timed out" usually means no Windows Hello / Face ID / fingerprint is set up on this device.</li>
+            <li>Sign-in works for devices registered here; use the same address you registered on.</li>
+        </ul>
+    </details>
+
+    <p style="font-size:0.82rem;color:var(--text-muted);margin-top:1rem;">
+        Tip: register <strong>two</strong> devices. There's no self-service recovery yet &mdash; if you lose your only
+        device, an administrator has to remove it for you.
+    </p>
+</div>
+
+<script src="/static/js/webauthn.js"></script>
+<script>
+(async function () {
+    const H = window.WebAuthnHelpers;
+    const platBtn = document.getElementById('regPlatform');
+    const keyBtn = document.getElementById('regKey');
+    const note = document.getElementById('platformNote');
+    const status = document.getElementById('mfaStatus');
+
+    document.getElementById('diagHere').textContent = window.location.origin;
+    if (window.location.origin !== '{{ expected_origin|escapejs }}') {
+        document.getElementById('diagWarn').textContent =
+            'Mismatch: you are on ' + window.location.origin + ' but the server expects {{ expected_origin|escapejs }}. ' +
+            'Open the site at the expected address, or set WEBAUTHN_ORIGIN / WEBAUTHN_RP_ID to match.';
+    }
+
+    if (!H || !H.supported()) {
+        platBtn.disabled = true;
+        keyBtn.disabled = true;
+        status.textContent = 'This browser (or this connection — it must be localhost or HTTPS) does not support WebAuthn.';
+        return;
+    }
+    if (!(await H.platformAvailable())) {
+        platBtn.disabled = true;
+        note.textContent = 'No built-in face / fingerprint / PIN was found on this device. Set up Windows Hello, Face ID or a fingerprint in your device settings first — or use a security key.';
+    }
+
+    async function go(kind, btn) {
+        const label = document.getElementById('deviceLabel').value;
+        status.textContent = 'Waiting for your device…';
+        platBtn.disabled = true;
+        keyBtn.disabled = true;
+        try {
+            const result = await H.register('{% url "mfa:register_begin" %}', '{% url "mfa:register_complete" %}', kind, label);
+            if (result.ok) {
+                status.textContent = 'Device registered ✓ — reloading…';
+                setTimeout(function () { window.location.reload(); }, 800);
+                return;
+            }
+            status.textContent = 'Registration failed: ' + (result.error || 'unknown error');
+        } catch (err) {
+            status.textContent = H.explain(err);
+        }
+        keyBtn.disabled = false;
+        platBtn.disabled = !(await H.platformAvailable());
+    }
+
+    platBtn.addEventListener('click', function () { go('platform', platBtn); });
+    keyBtn.addEventListener('click', function () { go('security_key', keyBtn); });
+})();
+</script>
+{% endblock %}
